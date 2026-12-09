@@ -1,0 +1,13 @@
+{
+  "name": "animus-journal",
+  "version": "0.5.0",
+  "description": "Minimal project journal with a hard token budget: a ≤40-line state snapshot at session start, ≤20-line session entries, lookup by task tag. One stdlib Python file, plain Markdown, no database, no background process.",
+  "author": {
+    "name": "Ivan Strazov",
+    "url": "https://github.com/IvanStrazov"
+  },
+  "homepage": "https://github.com/IvanStrazov/animus-journal",
+  "repository": "https://github.com/IvanStrazov/animus-journal",
+  "license": "MIT",
+  "keywords": ["journal", "memory", "session", "project-state", "tokens", "handoff"]
+}
