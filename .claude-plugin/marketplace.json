@@ -1,15 +1,15 @@
 {
-  "name": "animus-journal",
+  "name": "animus",
   "owner": {
     "name": "Ivan Strazov",
     "url": "https://github.com/IvanStrazov"
   },
   "plugins": [
     {
-      "name": "animus-journal",
+      "name": "animus",
       "source": "./",
-      "description": "Minimal project journal with a hard token budget for Claude Code.",
-      "version": "0.5.0"
+      "description": "Journal, portrait, brief, limits, relay and review for Claude Code: local, token-frugal memory of you and your work.",
+      "version": "1.0.0"
     }
   ]
 }

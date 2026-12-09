@@ -1,51 +1,60 @@
 # Changelog
 
-## 0.5.0 — 2026-11-19
+## 1.0.0 — 2026-12-09
+- The six Animus plugins are now one plugin, `animus`, from one marketplace: one install, one version, one update. Skills: `journal`, `portrait`, `brief`, `limits`, `relay`, `review` (shown as `animus:journal` etc.).
+- Data stays where it was: `~/journal`, `<project>/.journal/`, relay handoffs, reviews, `~/.claude/portrait/`, `~/.claude/animus/limits.json`. Keys in `~/.claude/ecosystem.json` are unchanged.
+- One `hooks/hooks.json`: SessionStart runs journal and relay context; Stop runs journal and relay stop.
+- journal: on session start it also refreshes the `cmd` of its sibling scripts in `ecosystem.json`, so paths left by the old separate plugins are replaced. journal and portrait treat each other as installed (they ship together); the link still needs your yes.
+- Component versions before the merge: journal 0.5.0, portrait 0.4.2, relay 0.5.1, brief 0.2.3, limits 0.2.2, review 0.3.3. Their histories follow.
+
+## animus-journal (before 1.0.0)
+
+### 0.5.0 — 2026-11-19
 - Records without being asked: the skill now writes after each milestone (commit, push, release, verified fix, decision) and at wrap-up; later records on the same task amend the newest entry.
 - New `Stop` hook (`journal.py stop`): silent unless the session did work since the last `add`/`amend`/`skip` (any git commit/push or `gh pr/release create`, or 3+ file edits outside the journal and memory), then asks Claude to record it. Never loops (`stop_hook_active`), never breaks a turn. `JOURNAL_NUDGE_EDITS` sets the edit threshold, `0` turns it off.
 - New `skip` command: "looked, nothing worth recording" — quiets the reminder until new work.
 
-## 0.4.5 — 2026-11-17
+### 0.4.5 — 2026-11-17
 - Skill: Russian trigger phrases; scoped to one task (the cross-project overview is brief).
 
-## 0.4.4 — 2026-11-17
+### 0.4.4 — 2026-11-17
 - Running a command from inside a journal folder (e.g. `~/journal/data`) now uses that journal instead of creating a nested `.journal`.
 - `amend` without `--body` says when text on stdin was ignored.
 - Skill: no placeholder entry on "start recording"; entries and STATE in the user's language; ask for an unknown goal; files go in via `save`, never rm inside a journal.
 
-## 0.4.3 — 2026-11-17
+### 0.4.3 — 2026-11-17
 - The session-start hint about linking animus-portrait now says: once, in one line, after recording an entry (never in Q&A).
 - Skill: `find` prints entries exactly as stored, no need to open the log; fallback to the `cmd` in ecosystem.json when the start-of-session line is missing.
 
-## 0.4.2 — 2026-11-17
+### 0.4.2 — 2026-11-17
 - Skill: a session with two unrelated tasks gets one entry per task; STATE always keeps `Goal:`; `context` shows the current STATE.
 
-## 0.4.1 — 2026-11-17
+### 0.4.1 — 2026-11-17
 - Skill: paste the `cmd:` in front of the subcommand (a shell variable breaks the two quoted parts).
 - Skill: answer "where is the journal / what is in it" with `where` and the layout, not by opening files; there is no delete — don't offer to clean up entries.
 - Skill: clearer "real work" rule for recording; one `amend` call; the portrait hint only after an entry was recorded.
 
-## 0.4.0 — 2026-11-17
+### 0.4.0 — 2026-11-17
 - New `amend [--title T] [--tags a,b] [--body]`: fix the newest entry; the log section and its INDEX line change together (no more hand edits that leave INDEX stale).
 - Skill: older entries are history (add a new one instead of rewriting); look at entries with `find`, never grep/cat the log; the portrait-link hint is one short line at the end of a wrap-up.
 
-## 0.3.1 — 2026-11-17
+### 0.3.1 — 2026-11-17
 
 - Fix: project paths with non-ASCII characters (e.g. Cyrillic) were mis-decoded on Windows, so the journal could resolve to the wrong folder.
 
-## 0.3.0 — 2026-11-17
+### 0.3.0 — 2026-11-17
 
 - Renamed to **animus-journal**, part of the [Animus](https://github.com/IvanStrazov/animus-portrait#animus) ecosystem (was claude-journal). New repository: `IvanStrazov/animus-journal` (the old `IvanStrazov/claude-journal` stays as 0.2.0).
 - To upgrade from 0.2.0: `/plugin marketplace add IvanStrazov/animus-journal`, then `/plugin install animus-journal@animus-journal`, then remove `claude-journal`. Your journals are untouched.
 - The shared `~/.claude/ecosystem.json` is migrated automatically: an existing link with the portrait carries over.
 
-## 0.2.0 — 2026-11-17
+### 0.2.0 — 2026-11-17
 
 - Link with [animus-portrait](https://github.com/IvanStrazov/animus-portrait) through a shared `~/.claude/ecosystem.json`, only after the user agrees (`link on|off`).
 - When linked: session start adds a short portrait digest (default: Communication + Who, ≤ 15 lines), and at wrap-up the journal updates only the portrait's Projects and Communication sections.
 - Unlinked or without animus-portrait, the output is unchanged apart from a one-line offer when animus-portrait is installed.
 
-## 0.1.0 — 2026-11-16
+### 0.1.0 — 2026-11-16
 
 First release.
 
@@ -57,3 +66,169 @@ First release.
 - `save`: keeps helper scripts and data files (≤ 1 MB) in `.journal/scripts/` and `.journal/data/`.
 - Journal lives in `<project>/.journal/` with its own `.gitignore`; sessions with no project use `~/journal/`.
 - Limits configurable with `JOURNAL_*` environment variables.
+
+## animus-portrait (before 1.0.0)
+
+### 0.4.2 — 2026-11-17
+- Skill: Russian trigger phrases.
+
+### 0.4.1 — 2026-11-17
+- Skill: `config` with no flags shows the settings; describe locations in plain words, full paths only if asked.
+
+### 0.4.0 — 2026-11-17
+- New `forget --yes`: deletes portrait.md and private.md and keeps the privacy settings (`--settings` also deletes config.json). The skill confirms first and never uses rm.
+- With policy `exclude`, `collect` masks messages on sensitive topics, so they never reach the model.
+- Skill: section names stay in English (translate only when talking); when linked, the digest is sent to the model each session; cost explained plainly to non-technical users.
+
+### 0.3.3 — 2026-11-17
+- `save --section` drops a repeated header and refuses a body that contains other `## ` sections.
+- Skill: ask first, save after; sensitive topics are never written to the linked sections (the journal does not filter them); Windows: take the interpreter from ecosystem.json when `python`/`python3` are Store stubs.
+
+### 0.3.2 — 2026-11-17
+- Skill: first-run setup leads with a one-line default the user can accept with "ok".
+- Skill: with no portrait yet, "what do you know about me" names the past sessions available instead of "nothing".
+- `status` shows how many past sessions there are and their dates; `config` prints a readable line instead of JSON.
+
+### 0.3.1 — 2026-11-17
+- Skill: with `exclude`, sensitive facts are never named back to the user either; with `separate`, only on request.
+- Skill: the current working folder is not a source unless approved; name exactly the sources that were read; `show` is the only way to look at the files.
+- `collect` header spells out what the sensitive policy means.
+
+### 0.3.0 — 2026-11-17
+- Renamed to **animus-portrait**, part of the Animus ecosystem (was claude-portrait). New repository: `IvanStrazov/animus-portrait` (the old `IvanStrazov/claude-portrait` stays as 0.2.0).
+- To upgrade from 0.2.0: `/plugin marketplace add IvanStrazov/animus-portrait`, then `/plugin install animus-portrait@animus-portrait`, then remove `claude-portrait`. Your portrait in `~/.claude/portrait/` is untouched.
+- The shared `~/.claude/ecosystem.json` is migrated automatically: an existing link with the journal carries over.
+
+### 0.2.0 — 2026-11-17
+- Link with [animus-journal](https://github.com/IvanStrazov/animus-journal) through a shared `~/.claude/ecosystem.json`, offered on first use (`link on|off`). Journal indexes are read only when linked.
+- Digest sizes for the journal's session start (off / short / medium / long) and `digest-cost`, which measures each one's token cost with prompt caching from your own sessions.
+- `show --section` / `save --section` to change one section cheaply (used by the journal at wrap-up).
+
+### 0.1.0 — 2026-11-17
+- First release: `portrait` skill and `scripts/portrait.py` (status, config, collect, show, save).
+- Incremental updates: `collect` returns only messages newer than the last saved portrait.
+- First-run questions: sensitive-topic policy (include / separate / exclude) and extra sources.
+
+## animus-relay (before 1.0.0)
+
+### 0.5.1 — 2026-12-09
+- "Save and continue here": on yes to the context offer, Claude saves the handoff and clears this session itself where the host has a tool for it (Claude desktop app), else asks you to type `/clear`.
+- After `/clear`, the SessionStart hook takes a handoff saved in the last 15 min (`RELAY_CLEAR_WINDOW_MIN`) and puts it straight into the context: one short message continues the work, with no confirmation round.
+
+### 0.5.0 — 2026-12-09
+- New `Stop` hook (`relay.py stop`): when the context passes 50% and again 80%, Claude asks once, with yes/no buttons, whether to save the context and continue in a fresh session. Context = input + cached tokens of the last main-chain reply; window 200k, or 1M once a session goes past 200k. Offers are remembered per session and reset after compaction. Never loops (`stop_hook_active`), never breaks a turn.
+- `RELAY_OFFER_AT` (default `50,80`, `0` = off), `RELAY_CONTEXT_WINDOW`, `RELAY_STATE_FILE`.
+
+### 0.4.2 — 2026-11-17
+- Skill: more Russian trigger phrases.
+
+### 0.4.1 — 2026-11-17
+- Fix: two `save`s with the same title in the same minute overwrote each other; the second now gets a `~2` suffix.
+- `save` accepts `**Next step:**` / `## Next step:` as the required line.
+
+### 0.4.0 — 2026-11-17
+- Fix: `take` picked the alphabetically last handoff when two were saved in the same minute; now the newest by save time.
+- New `show [file]` (print without taking) and `drop <file>` (delete a test or mistaken handoff); file names can be given by prefix.
+- `save` refuses a body without a `Next step:` line (`--force` overrides). Skill: run `check` first when asked whether it is safe to close. Same inside-a-journal rule as animus-journal.
+
+### 0.3.1 — 2026-11-17
+- Skill: a taken handoff is no longer waiting; continue it later with `list` + `take <file>` or save a fresh one.
+
+### 0.3.0 — 2026-11-17
+- `check`: in a kept folder nothing is deleted with the session, so uncommitted/unpushed/stashed work is shown as `!` (not backed up yet) and the verdict is SAFE; ✗ blockers remain for temporary session folders.
+- `gather` shows stash and unpushed commits, and says when the journal has no entries yet.
+- Skill: record the journal entry with a handoff without asking; accept a user's "no push" without repeating it; Windows interpreter from ecosystem.json.
+
+### 0.2.2 — 2026-11-17
+- Skill: not even part of a secret (a token prefix) goes into a handoff; guesses are marked as hypotheses; a handoff is corrected by saving a new one, never edited by hand.
+- Skill: on pick-up the user's own request comes before the confirmation.
+- Handoff file names are cut at a word boundary.
+
+### 0.2.1 — 2026-11-17
+- `check`: a repo with no remote is only a note when the folder is kept (closing a session does not delete it); still a blocker in a temporary session folder.
+- Skill: on pick-up, confirm the handoff in 2–3 short lines before any other tool call.
+
+### 0.2.0 — 2026-11-17
+- `check`: is it safe to close or delete this session? Checks every git repo in the folder and below (uncommitted, untracked, unpushed, no upstream, no remote, stash) and, in a temporary session folder, files in no repo. Exit 1 when work would be lost.
+- The skill runs it when you say you are done with a session.
+
+### 0.1.0 — 2026-11-17
+- First release, part of the Animus ecosystem.
+
+## animus-brief (before 1.0.0)
+
+### 0.2.3 — 2026-11-17
+- Skill: Russian trigger phrases; scoped to all projects at once (one task's history is journal).
+
+### 0.2.2 — 2026-11-17
+- Same inside-a-journal rule as animus-journal.
+- Skill: where the hidden list lives; run from the session's working folder.
+
+### 0.2.1 — 2026-11-17
+- Skill: on Windows, take the interpreter from ecosystem.json when `python`/`python3` are Store stubs; forward slashes in paths.
+
+### 0.2.0 — 2026-11-17
+- The current folder's journal is always included, even before any transcript mentions it.
+- Projects with no entry inside the window are listed on one `Dormant` line instead of vanishing.
+- New `hide NAME` / `unhide NAME`: leave an abandoned project out of the brief; its journal is untouched (`where` marks hidden ones).
+
+### 0.1.1 — 2026-11-17
+- Fix: on Windows the Limits block was always empty — the quoted `cmd` from ecosystem.json kept its quotes and `limits check` never ran.
+
+### 0.1.0 — 2026-11-17
+- First release, part of the Animus ecosystem.
+
+## animus-limits (before 1.0.0)
+
+### 0.2.2 — 2026-11-17
+- Skill: Russian trigger phrases; no longer shares "where did my tokens go" with the built-in usage skill — this one is per task, across sessions.
+
+### 0.2.1 — 2026-11-17
+- `set` says when it replaces an existing limit (one limit per key).
+- A `%` limit line now reads "N% of all your spend; this key is M% of it".
+- Skill: a key that is also a project name counts the whole project; no hooks or settings changes unless asked. Same inside-a-journal rule as animus-journal.
+
+### 0.2.0 — 2026-11-17
+- `report` shows token totals and output tokens next to $ (overall and per row).
+- `check --at P` warns from P% instead of 80%.
+- A limit with nothing attributed says so and explains how spend reaches a task (a journal entry with that first tag).
+
+### 0.1.2 — 2026-11-17
+- Skill: when a task is already most of the spend, say a % limit would be OVER from day one and ask about `$`; never switch the limit type or value on your own.
+- Skill: Windows interpreter from ecosystem.json.
+
+### 0.1.1 — 2026-11-17
+- Skill: a `%` limit is a share of your own spend, not of the plan limit — use `$` for a budget; there is no background warning.
+- Skill: how sessions map to journal tasks (entry during the session or ≤ 30 min after); `estimate` looks back 60 days.
+
+### 0.1.0 — 2026-11-17
+- First release, part of the Animus ecosystem.
+
+## animus-review (before 1.0.0)
+
+### 0.3.3 — 2026-11-17
+- Skill: Russian trigger phrases; told apart from /code-review (a review by another model, not of the current diff).
+
+### 0.3.2 — 2026-11-17
+- Fix: `save` refused a request whose section was written as a heading (`## Answer format`, `**Answer format:**`).
+- Two requests with the same title in the same minute get distinct ids instead of overwriting each other.
+
+### 0.3.1 — 2026-11-17
+- Skill: always run `in` on the answer before triage; don't put the command into a shell variable. Same inside-a-journal rule as animus-journal.
+
+### 0.3.0 — 2026-11-17
+- New `drop <id>`: removes a broken or mistaken request and its answers.
+- `save` refuses a body without an `Answer format` section (a cut-off heredoc); `--force` overrides.
+- `in` no longer crashes when a request file is missing. Skill: long requests go through a file.
+
+### 0.2.0 — 2026-11-17
+- `in -` takes an answer pasted into the chat from stdin; a second round for an answered request works and keeps the earlier answer.
+- `in`/`close --id` accept a unique id prefix; unknown ids list the known ones; a missing answer file shows its full path and nearby .md files.
+- Review ids are cut at a word boundary. Skill: Windows interpreter from ecosystem.json.
+
+### 0.1.1 — 2026-11-17
+- Skill: never cat/edit request or answer files — `in` prints both; to change a request, save a new one and close the old.
+- `sizes` says the token total is files to read, separate from the reviewer's reasoning budget.
+
+### 0.1.0 — 2026-11-17
+- First release, part of the Animus ecosystem.

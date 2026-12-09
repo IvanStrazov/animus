@@ -156,9 +156,12 @@ class JournalTest(unittest.TestCase):
 
     def test_ecosystem_link_offer_and_digest(self):
         ctx = lambda: self.run_j("context", stdin=json.dumps({"cwd": str(self.proj)})).stdout
-        self.assertNotIn("animus-portrait", ctx())  # portrait not installed: no offer
+        self.assertIn("not linked yet", ctx())  # portrait ships in the same bundle: offered at once
         eco_file = self.claude / "ecosystem.json"
-        self.assertIn("journal.py", json.loads(eco_file.read_text(encoding="utf-8"))["plugins"]["animus-journal"]["cmd"])
+        plugins = json.loads(eco_file.read_text(encoding="utf-8"))["plugins"]
+        self.assertIn("journal.py", plugins["animus-journal"]["cmd"])
+        for name in ("portrait", "relay", "brief", "limits", "review"):  # siblings registered too
+            self.assertIn(f"{name}.py", plugins[f"animus-{name}"]["cmd"])
         portrait = self.tmp / "portrait.md"
         portrait.write_text("# P\n## Who\n- dev\n## Projects\n- bot\n"
                             "## Communication & preferences\n- Russian, direct\n- short answers\n",
@@ -177,7 +180,8 @@ class JournalTest(unittest.TestCase):
         self.assertIn("- dev", out)          # default digest: Communication + Who
         self.assertNotIn("- bot", out)       # Projects is not in the digest
         self.assertLess(out.index("Russian"), out.index("- dev"))
-        self.assertIn("P = py portrait.py", out)
+        self.assertIn("portrait.py", out)
+        self.assertNotIn("P = py portrait.py", out)  # stale path replaced by the bundled script
         self.assertIn("Projects, Communication & preferences", out)
 
     def test_broken_ecosystem_file_never_breaks_context(self):
@@ -199,7 +203,7 @@ class JournalTest(unittest.TestCase):
     @unittest.skipUnless(BASH, "bash not available")
     def test_hook_command_runs(self):
         hooks = json.loads((ROOT / "hooks" / "hooks.json").read_text(encoding="utf-8"))
-        cmd = hooks["hooks"]["SessionStart"][0]["hooks"][0]["command"]
+        cmd = next(h["command"] for h in hooks["hooks"]["SessionStart"][0]["hooks"] if "/scripts/journal.py" in h["command"])
         env = dict(self.env, CLAUDE_PLUGIN_ROOT=ROOT.as_posix())
         r = subprocess.run([BASH, "-c", cmd], input=json.dumps({"cwd": str(self.proj)}), cwd=str(self.proj),
                            env=env, capture_output=True, text=True, encoding="utf-8", errors="replace")
@@ -252,7 +256,7 @@ class JournalTest(unittest.TestCase):
 
     def test_stop_hook_command_runs(self):
         hooks = json.loads((ROOT / "hooks" / "hooks.json").read_text(encoding="utf-8"))
-        cmd = hooks["hooks"]["Stop"][0]["hooks"][0]["command"]
+        cmd = next(h["command"] for h in hooks["hooks"]["Stop"][0]["hooks"] if "/scripts/journal.py" in h["command"])
         env = dict(self.env, CLAUDE_PLUGIN_ROOT=ROOT.as_posix())
         t = self.transcript(("Bash", {"command": "git commit -m x"}))
         r = subprocess.run([BASH, "-c", cmd], input=json.dumps({"transcript_path": str(t)}), cwd=str(self.proj),
@@ -271,7 +275,8 @@ class JournalTest(unittest.TestCase):
         (self.claude / "ecosystem.json").write_text(json.dumps(legacy), encoding="utf-8")
         out = self.run_j("context", stdin=json.dumps({"cwd": str(self.proj)})).stdout
         self.assertIn("- legacy digest line", out)
-        self.assertIn("P = py portrait.py", out)
+        self.assertIn("portrait.py", out)
+        self.assertNotIn("P = py portrait.py", out)  # stale path replaced by the bundled script
         eco = json.loads((self.claude / "ecosystem.json").read_text(encoding="utf-8"))
         self.assertIn("animus-journal+animus-portrait", eco["links"])
         self.assertNotIn("claude-portrait", eco["plugins"])

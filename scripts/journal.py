@@ -63,6 +63,8 @@ LINK = "+".join(sorted((SELF, PEER)))
 # Names before the Animus rename (<= 0.2.0); entries under them are migrated on load.
 LEGACY_NAMES = {"claude-journal": "animus-journal", "claude-portrait": "animus-portrait"}
 LEGACY_LINK = "claude-journal+claude-portrait"
+# Sibling scripts shipped in the same animus plugin (scripts/<name>.py).
+BUNDLE = ("portrait", "relay", "brief", "limits", "review")
 LINK_DEFAULTS = {"auto_sections": ["Projects", "Communication & preferences"],
                  "digest_sections": ["Communication & preferences", "Who"], "digest_lines": 15}
 
@@ -171,11 +173,24 @@ def eco_write(e):
 
 
 def eco_register():
-    """Record where this plugin's script is, so sibling plugins can find it."""
+    """Record where this script and its sibling scripts in the animus bundle are, so they can find each other.
+
+    Only the "cmd" of a sibling is refreshed (its other fields are its own), and only when its script
+    sits next to this one, so paths left behind by older, separate installs get replaced."""
     e = eco_load()
-    me = {"cmd": f'"{sys.executable}" "{SCRIPT}"'}
-    if e["plugins"].get(SELF) != me:
-        e["plugins"][SELF] = me
+    changed = False
+    for name, script in [(SELF, SCRIPT)] + [(f"animus-{s}", SCRIPT.parent / f"{s}.py") for s in BUNDLE]:
+        if name != SELF and not script.is_file():
+            continue
+        cmd = f'"{sys.executable}" "{script}"'
+        cur = e["plugins"].get(name)
+        if name == SELF and cur != {"cmd": cmd}:
+            e["plugins"][name] = {"cmd": cmd}
+            changed = True
+        elif name != SELF and (not isinstance(cur, dict) or cur.get("cmd") != cmd):
+            e["plugins"][name] = dict(cur if isinstance(cur, dict) else {}, cmd=cmd)
+            changed = True
+    if changed:
         try:
             eco_write(e)
         except OSError:
@@ -186,7 +201,8 @@ def eco_register():
 def peer_installed(e):
     cache = CLAUDE_DIR / "plugins" / "cache"
     old = [k for k, v in LEGACY_NAMES.items() if v == PEER]
-    return PEER in e["plugins"] or any((cache / n).is_dir() for n in [PEER] + old)
+    return ((SCRIPT.parent / "portrait.py").is_file() or PEER in e["plugins"]
+            or any((cache / n).is_dir() for n in [PEER] + old))
 
 
 def portrait_digest(peer, link):

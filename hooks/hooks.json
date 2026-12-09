@@ -7,6 +7,11 @@
             "type": "command",
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/journal.py\" context 2>/dev/null || python \"${CLAUDE_PLUGIN_ROOT}/scripts/journal.py\" context",
             "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/relay.py\" context 2>/dev/null || python \"${CLAUDE_PLUGIN_ROOT}/scripts/relay.py\" context",
+            "timeout": 10
           }
         ]
       }
@@ -17,6 +22,11 @@
           {
             "type": "command",
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/journal.py\" stop 2>/dev/null || python \"${CLAUDE_PLUGIN_ROOT}/scripts/journal.py\" stop",
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/relay.py\" stop 2>/dev/null || python \"${CLAUDE_PLUGIN_ROOT}/scripts/relay.py\" stop",
             "timeout": 10
           }
         ]

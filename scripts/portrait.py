@@ -164,7 +164,8 @@ def eco_register():
 def peer_installed(e):
     cache = CLAUDE_DIR / "plugins" / "cache"
     old = [k for k, v in LEGACY_NAMES.items() if v == PEER]
-    return PEER in e["plugins"] or any((cache / n).is_dir() for n in [PEER] + old)
+    return ((SCRIPT.parent / "journal.py").is_file() or PEER in e["plugins"]
+            or any((cache / n).is_dir() for n in [PEER] + old))
 
 
 def link_enabled(e):

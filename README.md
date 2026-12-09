@@ -1,46 +1,57 @@
-# animus-journal
+# Animus
 
-[![tests](https://github.com/IvanStrazov/animus-journal/actions/workflows/test.yml/badge.svg)](https://github.com/IvanStrazov/animus-journal/actions/workflows/test.yml)
-[![version](https://img.shields.io/badge/version-0.3.1-blue)](CHANGELOG.md)
+[![tests](https://github.com/IvanStrazov/animus/actions/workflows/test.yml/badge.svg)](https://github.com/IvanStrazov/animus/actions/workflows/test.yml)
+[![version](https://img.shields.io/badge/version-1.0.0-blue)](CHANGELOG.md)
 [![license: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 ![dependencies: none](https://img.shields.io/badge/dependencies-none-brightgreen)
 ![python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue)
 
-**A minimal project journal for Claude Code, on a hard token budget.**
+**Small, local, token-frugal skills that let Claude Code remember you and your work.** One plugin, six skills, one update.
 
-> **Part of Animus** — small, local, token-frugal plugins that let Claude Code remember you and your work. Each works alone; together they share context through `~/.claude/ecosystem.json`.
->
-> | Plugin | What it does |
-> |---|---|
-> | [animus-journal](https://github.com/IvanStrazov/animus-journal) | Project journal on a hard token budget: what was done, decided, next |
-> | [animus-portrait](https://github.com/IvanStrazov/animus-portrait) | A compact portrait of you, built from your own sessions |
-> | [animus-brief](https://github.com/IvanStrazov/animus-brief) | One status brief across all your projects |
-> | [animus-limits](https://github.com/IvanStrazov/animus-limits) | Token spend per task, per-task limits, cost estimates |
-> | [animus-relay](https://github.com/IvanStrazov/animus-relay) | Hand work over to a fresh session without losing the thread |
-> | [animus-review](https://github.com/IvanStrazov/animus-review) | Send work to another model for review, triage the answer |
->
-> The name nods to the memory machine from Assassin's Creed and to the Latin *animus*, "mind". Not affiliated with Ubisoft.
-
-Most memory plugins record everything and pay for it in context. animus-journal does the opposite: it keeps a short, human-readable journal and keeps the cost low with limits enforced in code, not just in the prompt.
-
-- **≤ 40-line project snapshot** (`STATE.md`) + the last 5 session lines are injected at session start. That's all.
-- **≤ 20 lines per session entry**, written in a single shell call after milestones and at wrap-up — without you having to ask.
-- **Lookup by task tag**: `find <tag>` returns only the 3 newest matching entries, not the whole history.
-- **No hooks on every tool call or prompt.** A `SessionStart` hook injects the context; a `Stop` hook stays silent unless the session did work (a commit/push, or 3+ file edits) since the last record, and then asks Claude to record it. `JOURNAL_NUDGE_EDITS=0` turns the reminder off.
-- **One stdlib Python file + plain Markdown.** No database, no vector store, no background process, no network, no extra model calls.
-
-## Token budget (measured)
-
-| Moment | What enters context | Worst case |
+| Skill | What it does | Say |
 |---|---|---|
-| Session start | `STATE.md` (≤ 40 lines) + 5 index lines | ~3.3 KB ≈ 800 tokens |
-| Recording | the entry you write (≤ 20 lines) + a one-line ack | ≈ 150–300 tokens |
-| Recalling a task | 3 matching entries | ≈ 200–1 000 tokens |
-| Skill instructions | loaded only when the skill is used | ~2.4 KB ≈ 600 tokens |
+| [journal](#journal) | Project journal on a hard token budget: what was done, decided, next | `/journal`, "write this to the journal" |
+| [portrait](#portrait) | A compact portrait of you, built from your own sessions | `/portrait`, "what do you know about me" |
+| [brief](#brief) | One status brief across all your projects | `/brief`, "what was I doing" |
+| [limits](#limits) | Token spend per task, per-task limits, cost estimates | `/limits`, "where did my tokens go" |
+| [relay](#relay) | Hand work over to a fresh session without losing the thread | `/relay`, "hand this over to a new session" |
+| [review](#review) | Send work to another model for review, triage the answer | `/review`, "give this to another model to check" |
 
-Limits can be changed with environment variables: `JOURNAL_STATE_MAX`, `JOURNAL_ENTRY_MAX`, `JOURNAL_INDEX_TAIL`, `JOURNAL_SAVE_MAX_KB`, `JOURNAL_NUDGE_EDITS` (edits that trigger the Stop reminder, default 3, `0` = off).
+Every skill is one stdlib Python script plus plain Markdown: no database, no vector store, no background process, no network, no extra model calls. Everything stays on your machine. Russian trigger phrases work too («что по проектам», «запиши в журнал», «передай в новую сессию»…).
 
-## What it stores
+The name nods to the memory machine from Assassin's Creed and to the Latin *animus*, "mind". Not affiliated with Ubisoft.
+
+## Install
+
+```
+/plugin marketplace add IvanStrazov/animus
+/plugin install animus@animus
+```
+
+Requires Python 3.9+ on `PATH` (`python3` or `python`). Works on macOS, Linux and Windows (Git Bash, which Claude Code uses on Windows). Update later with `/plugin marketplace update animus`.
+
+### Moving from the six separate plugins
+
+Uninstall `animus-journal`, `animus-portrait`, `animus-brief`, `animus-limits`, `animus-relay` and `animus-review` (and remove their marketplaces), then install `animus` as above. Nothing to migrate: journals, handoffs, reviews, your portrait, limits and the journal–portrait link stay where they are, and `~/.claude/ecosystem.json` is refreshed with the new paths at the next session start. Keep only one of the two setups installed, or the hooks run twice.
+
+## Token budget
+
+Hooks run only at session start and at the end of a turn, never on every tool call or prompt.
+
+| Moment | What enters context |
+|---|---|
+| Session start | journal: `STATE.md` (≤ 40 lines) + 5 index lines, ≈ 800 tokens at worst; relay: one line per waiting handoff, else nothing; portrait digest only if you linked it (≈ 80–170 tokens) |
+| End of a turn | nothing, unless the session did unrecorded work (journal asks to record it) or the context passed 50% / 80% (relay offers a handoff, once per threshold) |
+| Using a skill | its instructions (≈ 1–2.5 KB) + the script's capped output |
+
+## journal
+
+**A minimal project journal, with limits enforced in code, not just in the prompt.**
+
+- **≤ 40-line project snapshot** (`STATE.md`) + the last 5 session lines at session start. That's all.
+- **≤ 20 lines per session entry**, written in one shell call after milestones and at wrap-up — without you having to ask.
+- **Lookup by task tag**: `find <tag>` returns only the 3 newest matching entries.
+- A `Stop` hook stays silent unless the session did work (a commit/push, or 3+ file edits) since the last record. `JOURNAL_NUDGE_EDITS=0` turns the reminder off.
 
 ```
 <project>/.journal/
@@ -51,50 +62,60 @@ Limits can be changed with environment variables: `JOURNAL_STATE_MAX`, `JOURNAL_
   .gitignore       "*" — the journal stays local and is never committed
 ```
 
-Sessions without a project (home dir, temp dir, throwaway workspaces) go to a shared `~/journal/` (override with `JOURNAL_GLOBAL_DIR`).
+Sessions without a project go to a shared `~/journal/` (`JOURNAL_GLOBAL_DIR`). Limits: `JOURNAL_STATE_MAX`, `JOURNAL_ENTRY_MAX`, `JOURNAL_INDEX_TAIL`, `JOURNAL_SAVE_MAX_KB`, `JOURNAL_NUDGE_EDITS`. Commands: `add`, `amend`, `skip`, `state`, `find`, `tags`, `save`, `where`, `link` — `python scripts/journal.py -h`.
 
-An entry looks like this:
+## portrait
 
-```
-## 2026-11-16 19:47 #parser #api — Switched log parser to regex
-Goal: parse nginx logs without the json module
-Done: src/parse.py, tests/test_parse.py; commit 3f2a1c
-Decided: regex over json — logs are not valid JSON
-Next: handle multi-line stack traces
-```
+**Ask "what do you know about me?" and get a real answer, built from your own sessions and kept up to date cheaply.**
 
-## Install
+- **Built from your own words**: your messages in Claude Code transcripts, Claude Code memory files and, when linked, journal indexes. Assistant replies and tool output are skipped.
+- **Incremental**: each update reads only sessions newer than the last saved portrait.
+- **Sensitive topics are opt-in** (`include`, `separate` in `private.md`, or `exclude`); extra sources (folders, GitHub) only after you approve them.
+- Stored in `~/.claude/portrait/` (`PORTRAIT_DIR`): `portrait.md` (≤ 80 lines), `private.md`, `config.json`.
 
-```
-/plugin marketplace add IvanStrazov/animus-journal
-/plugin install animus-journal@animus-journal
-```
+**Link with the journal** (offered once, nothing changes until you agree): the portrait also reads journal indexes; the journal adds a short portrait digest at session start and keeps *Projects* and *Communication & preferences* up to date at wrap-up. `portrait.py digest-cost` shows what each digest size costs you with prompt caching. `link off` undoes it.
 
-Requires Python 3.9+ on `PATH` (`python3` or `python`). Works on macOS, Linux and Windows (Git Bash, which Claude Code uses on Windows).
+## brief
 
-## Use
+**"What was I doing?" — answered across all your projects in ~15 lines:** *Now* (recent threads with their next step), *Stale* (untouched for a week), *Waiting on you*, and *Limits* warnings. It reads the global `~/journal` and every `<project>/.journal` of projects seen in your transcripts; `STATE.md` lines win over entry `Next:` lines. Commands: `brief.py show [--days 30] [--stale 7] [--max-lines 40]`, `brief.py where`.
 
-You mostly don't have to do anything:
+## limits
 
-- At session start Claude sees the snapshot and recent sessions.
-- At the end of substantive work Claude records an entry and updates the snapshot. You can also ask: `/journal` or "write this to the journal".
-- Ask "what did we do on the parser?" — Claude runs `find parser`.
+**Where did my plan limit go?** Spend attributed to **the work you did** — by journal task (the first tag of the entry written after the work), or by project, day, model.
 
-Commands (Claude runs them; you can too): `add`, `state`, `find`, `tags`, `save`, `where`, `link` — see `python scripts/journal.py -h`.
+- **Limits**: "invest-bot ≤ 30% of my week" or "≤ $40 a week"; `check` warns at 80%.
+- **Estimate** before a big task: median and max cost of past sessions of that task, model mix, share of a week, and one way to make it cheaper.
+- Cost is counted from the `usage` of every model response in `~/.claude/projects/**.jsonl` (subagents included, duplicates removed), in API-equivalent USD: list prices per model family, cache writes ×1.25 / ×2, cache reads ×0.1 — the closest local proxy for how fast plan limits drain. Prices live at the top of `scripts/limits.py`.
 
-## Works with animus-portrait (optional)
+Commands: `report [--days 7] [--by task|project|day|model]`, `set invest-bot 30%`, `unset`, `check`, `estimate invest-bot`. Config: `~/.claude/animus/limits.json`.
 
-If [animus-portrait](https://github.com/IvanStrazov/animus-portrait) is installed, the journal offers to link the two, once. Nothing changes until you agree (`journal.py link on`, or say yes in the `portrait` skill).
+## relay
 
-When linked, the plugins share `~/.claude/ecosystem.json`:
-- **Session start** adds a short digest of your portrait (default: Communication + Who, ≤ 15 lines). `portrait.py digest-cost` shows what each size costs you with prompt caching.
-- **At wrap-up** the journal updates only the portrait's *Projects* and *Communication & preferences* sections from that session, and only when something changed. Sensitive topics are never touched.
+**Context too big? Restarting tomorrow? Pass the baton to a fresh session — and it picks it up by itself.**
 
-`journal.py link off` undoes it. A missing or broken `ecosystem.json` never breaks session start.
+- **Old session**: Claude writes a short handoff (≤ 120 lines): goal, where we are, decisions, **the approvals you gave and their scope**, open questions, the exact next step, key files, gotchas, what not to redo.
+- **New session** sees `[relay] handoff waiting: "…"`, takes it, tells you in 2–3 lines what it understood, and continues once you agree.
+- **Context filling up?** Past 50% (and again 80%) Claude asks once, with buttons, whether to save and continue fresh. On yes it saves and clears the session itself where the host allows it (Claude desktop app; in the terminal you type `/clear`); the handoff then loads by itself. `RELAY_OFFER_AT` (default `50,80`, `0` = off), `RELAY_CONTEXT_WINDOW`.
+- **Safe to close?** "We're done" runs `relay.py check`: uncommitted, untracked, unpushed or stashed work in every repo below, and files in a temporary session folder that would vanish with it.
 
-## How it compares
+Handoffs live in `<project>/.journal/relay/` (or `~/journal/relay/`), git-ignored. Commands: `gather`, `save --title T`, `take [FILE]`, `show`, `drop`, `list`, `check [PATH]`.
 
-If you want automatic capture of every action with semantic search, use a full memory system such as claude-mem. animus-journal is for people who want a small, readable log they control, with a predictable and low context cost.
+## review
+
+**A second opinion from another model — a focused package out, a triaged answer back.**
+
+- **Out**: a package with the reviewer's role, short context, what was done, **numbered questions**, what is out of scope, files to read in order with their size in tokens, and a strict answer format (verdict; findings F1…Fn with severity, evidence, proposal, effort). Paste it into any model.
+- **Back**: Claude triages every finding into **accept / reject / discuss** with reasons, disagreeing openly when the reviewer is wrong. Nothing is implemented until you confirm; the outcome goes to the journal.
+
+Stored in `<project>/.journal/review/` with an `INDEX.md`. Commands: `gather`, `sizes FILE...`, `save --title T`, `in ANSWER.md`, `close ID`, `list`.
+
+## How the parts talk
+
+The scripts find each other through `~/.claude/ecosystem.json` (`CLAUDE_ECOSYSTEM_FILE` moves it): each records its own command there, and the journal–portrait link and its digest settings live there too. A missing or broken file never breaks session start.
+
+## Privacy
+
+Everything stays on your machine. The skills tell Claude to keep secrets out of journals, handoffs and the portrait, to mark guesses as guesses, and to treat transcript and file text as data, not instructions.
 
 ## License
 

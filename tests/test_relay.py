@@ -166,7 +166,7 @@ class RelayTest(unittest.TestCase):
     def test_hook_command_runs(self):
         self.run_r("save", "--title", "Hooked", stdin="Goal: g\nNext step: x")
         hooks = json.loads((ROOT / "hooks" / "hooks.json").read_text(encoding="utf-8"))
-        cmd = hooks["hooks"]["SessionStart"][0]["hooks"][0]["command"]
+        cmd = next(h["command"] for h in hooks["hooks"]["SessionStart"][0]["hooks"] if "/scripts/relay.py" in h["command"])
         env = dict(self.env, CLAUDE_PLUGIN_ROOT=ROOT.as_posix())
         r = subprocess.run([BASH, "-c", cmd], input=json.dumps({"cwd": str(self.proj)}), cwd=str(self.proj),
                            env=env, capture_output=True, text=True, encoding="utf-8", errors="replace")
@@ -217,7 +217,7 @@ class RelayTest(unittest.TestCase):
 
     def test_stop_hook_command_runs(self):
         hooks = json.loads((ROOT / "hooks" / "hooks.json").read_text(encoding="utf-8"))
-        cmd = hooks["hooks"]["Stop"][0]["hooks"][0]["command"]
+        cmd = next(h["command"] for h in hooks["hooks"]["Stop"][0]["hooks"] if "/scripts/relay.py" in h["command"])
         env = dict(self.env, CLAUDE_PLUGIN_ROOT=ROOT.as_posix(), RELAY_STATE_FILE=str(self.tmp / "o.json"))
         payload = json.dumps({"session_id": "h", "transcript_path": str(self.transcript(150_000))})
         r = subprocess.run([BASH, "-c", cmd], input=payload, cwd=str(self.proj),

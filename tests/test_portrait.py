@@ -132,9 +132,7 @@ class PortraitTest(unittest.TestCase):
         self.assertIn("journal line", self.run_p("collect", "--all").stdout)
 
     def test_link_offer_and_registry(self):
-        self.assertNotIn("link with", self.run_p("status").stdout)  # no journal installed
-        (self.claude / "plugins" / "cache" / "animus-journal").mkdir(parents=True)
-        self.assertIn("NOT DECIDED", self.run_p("status").stdout)
+        self.assertIn("NOT DECIDED", self.run_p("status").stdout)  # journal ships in the same bundle
         self.run_p("link", "off")
         self.assertIn("link with animus-journal: off", self.run_p("status").stdout)
         self.run_p("link", "on")
