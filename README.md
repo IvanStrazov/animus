@@ -40,6 +40,8 @@ Handoffs live in `<project>/.journal/relay/` (or `~/journal/relay/` without a pr
 
 **Safe to close?** Say "we're done" or "can I delete this session?" and Claude runs `relay.py check`: every git repo in the session folder and below is checked for uncommitted, untracked, unpushed or stashed work, and, in a temporary session folder, files that live in no repo and would vanish with it. You get `SAFE to close` or a list of what to fix first. Nothing is committed or pushed without your yes.
 
+**Context filling up?** When a session's context passes 50% (and again at 80%), a `Stop` hook has Claude ask you once, with buttons: save the context and continue in a fresh session — yes / no. Thresholds: `RELAY_OFFER_AT` (default `50,80`, `0` = off); the window is taken as 200k, or 1M once a session goes past 200k (`RELAY_CONTEXT_WINDOW` to override).
+
 Unlike handoff tools that summarise automatically before compaction, a relay is written on purpose and carries what a summary loses: decisions with reasons, approvals with scope, dead ends.
 
 ## Token budget
@@ -48,6 +50,7 @@ Unlike handoff tools that summarise automatically before compaction, a relay is 
 |---|---|
 | Session start, nothing waiting | 0 — the hook prints nothing |
 | Session start, a handoff waiting | one line per handoff (≈ 30 tokens) |
+| After each turn | 0 below 50% of the context; one short instruction when a threshold is crossed (once per threshold) |
 | Taking a handoff | the handoff itself (≤ 120 lines) |
 
 ## Commands
@@ -58,6 +61,7 @@ relay.py save --title T      # stdin -> handoff
 relay.py take [FILE]         # print the newest waiting handoff, mark it taken
 relay.py list
 relay.py check [PATH]       # safe to close/delete? exit 1 if work would be lost
+relay.py stop                # Stop hook: offer a handoff past 50% / 80% of the context
 ```
 
 ## Privacy

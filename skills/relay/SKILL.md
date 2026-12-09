@@ -1,11 +1,17 @@
 ---
 name: relay
-description: Hand the current work over to a fresh Claude Code session without losing the thread — when the context has grown too big, before a restart, or to continue tomorrow; and pick a waiting handoff up in the new session. Use on /relay, "save the context and restart", "hand this over to a new session", "continue from the handoff", when the start-of-session context shows a `[relay] handoff waiting` line, when the user wants to close, end or delete the session ("we're done", "can I delete this session?"), or in Russian — «передай в новую сессию», «сохрани контекст», «продолжим завтра», «подхвати передачу», «заканчиваем», «можно удалять сессию?».
+description: Hand the current work over to a fresh Claude Code session without losing the thread — when the context has grown too big, before a restart, or to continue tomorrow; and pick a waiting handoff up in the new session. Use on /relay, when the `[relay]` Stop hook reports the context is filling up, "save the context and restart", "hand this over to a new session", "continue from the handoff", when the start-of-session context shows a `[relay] handoff waiting` line, when the user wants to close, end or delete the session ("we're done", "can I delete this session?"), or in Russian — «передай в новую сессию», «сохрани контекст», «продолжим завтра», «подхвати передачу», «заканчиваем», «можно удалять сессию?».
 ---
 
 # Relay
 
 `R` = `python3 "<plugin root>/scripts/relay.py"`, where the plugin root is two levels above this skill's base directory (`python` if `python3` is missing). On Windows, `python3`/`python` may be Microsoft Store stubs: then use the interpreter and script path from this plugin's `cmd` in `~/.claude/ecosystem.json` (or a start-of-session line), and write paths with forward slashes so a trailing `\` does not eat the closing quote. The start-of-session line, when present, shows the exact command.
+
+## Context filling up (Stop hook)
+A Stop hook (`R stop`) checks the context after each turn. When it passes 50% (and again at 80%), it asks you once to offer a handoff. Then ask ONE question with buttons — `AskUserQuestion`, or the app's next-step box where the host has one — in the user's language, with the current %: save the context and continue in a fresh session? Options: yes first (e.g. «Да, сохраняем») and no («Нет, продолжаем»).
+- Yes: do "Handing over" below right away, then tell the user to open a new session in this folder; it picks the handoff up by itself.
+- No: carry on, and don't bring it up again until the hook does.
+Don't offer a handoff by yourself on top of this.
 
 ## Handing over (old session)
 1. `R gather` — git state, STATE.md, recent journal entries. Do not re-read files you already know.

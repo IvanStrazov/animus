@@ -14,6 +14,10 @@ Commands:
   list                     waiting and taken handoffs
   where                    print the relay dir
   check [PATH]             is it safe to close/delete this session? exit 1 if work would be lost
+  stop                     Stop hook: past 50% / 80% of the context, ask Claude to offer a handoff (buttons)
+
+RELAY_OFFER_AT (default "50,80", "0" = off) sets the offer thresholds in % of the context window;
+RELAY_CONTEXT_WINDOW overrides the window size (default 200k, 1M once a session goes past 200k).
 
 Standard library only, Python 3.9+. No network.
 """
@@ -416,10 +420,109 @@ def cmd_check(a):
         sys.exit(1)
 
 
+# ---------- context-fill offer (Stop hook) ----------
+
+def _float_list(s, default):
+    try:
+        v = sorted(float(x) for x in str(s).split(",") if x.strip())
+        return v or default
+    except ValueError:
+        return default
+
+
+OFFER_AT = _float_list(os.environ.get("RELAY_OFFER_AT", "50,80"), [50.0, 80.0])  # % of the context window
+OFFER_STATE = Path(os.environ.get("RELAY_STATE_FILE") or CLAUDE_DIR / "animus-relay-offers.json").expanduser()
+
+
+def context_used(transcript):
+    """(tokens in the context at the last main-chain reply, largest seen) from a session transcript (JSONL)."""
+    last = peak = 0
+    with open(transcript, encoding="utf-8", errors="replace") as f:
+        for line in f:
+            if '"usage"' not in line:
+                continue
+            try:
+                rec = json.loads(line)
+            except ValueError:
+                continue
+            if rec.get("isSidechain"):
+                continue
+            u = (rec.get("message") or {}).get("usage")
+            if not isinstance(u, dict):
+                continue
+            n = sum(int(u.get(k) or 0) for k in
+                    ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"))
+            if n:
+                last, peak = n, max(peak, n)
+    return last, peak
+
+
+def context_window(peak):
+    """RELAY_CONTEXT_WINDOW if set; else 200k, or 1M once the session has gone past 200k."""
+    try:
+        w = int(os.environ.get("RELAY_CONTEXT_WINDOW") or 0)
+    except ValueError:
+        w = 0
+    return w if w > 0 else (1_000_000 if peak > 200_000 else 200_000)
+
+
+def _load_offers():
+    try:
+        d = json.loads(OFFER_STATE.read_text(encoding="utf-8"))
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _save_offers(d):
+    cutoff = dt.datetime.now().timestamp() - 30 * 86400
+    d = {k: v for k, v in d.items() if isinstance(v, dict) and v.get("t", 0) > cutoff}
+    OFFER_STATE.parent.mkdir(parents=True, exist_ok=True)
+    OFFER_STATE.write_text(json.dumps(d, indent=1) + "\n", encoding="utf-8")
+
+
+def cmd_stop(_):
+    """Stop hook. Once the context passes a threshold (50%, then 80%), ask Claude to offer a handoff with buttons."""
+    try:
+        data = json.loads(sys.stdin.read() or "{}")
+        sid, tr = data.get("session_id") or "", data.get("transcript_path")
+        if data.get("stop_hook_active") or not tr or not OFFER_AT or OFFER_AT[0] <= 0:
+            return
+        used, peak = context_used(tr)
+        window = context_window(peak)
+        pct = 100.0 * used / window
+        offers = _load_offers()
+        done = float((offers.get(sid) or {}).get("at", 0))
+        if pct < OFFER_AT[0]:
+            if done:  # compacted or cleared: offer again next time it fills up
+                offers.pop(sid, None)
+                _save_offers(offers)
+            return
+        due = max(x for x in OFFER_AT if x <= pct)
+        if due <= done:
+            return
+        offers[sid] = {"at": due, "t": dt.datetime.now().timestamp()}
+        _save_offers(offers)
+    except Exception:
+        return  # an offer must never break a turn
+    later = [x for x in OFFER_AT if x > due]
+    again = f"don't ask again before {later[0]:g}%" if later else "don't ask again in this session"
+    reason = (f"[relay] The context is {pct:.0f}% full (~{used // 1000}k of {window // 1000}k tokens). "
+              "Offer the user a handoff now, with buttons: ask ONE question in the user's language — "
+              "save the context and continue in a fresh session? — via your question/buttons tool "
+              "(AskUserQuestion, or the app's next-step box if this host has one), with two options: "
+              "yes (recommended; e.g. «Да, сохраняем») and no («Нет, продолжаем»). Say the % in the question. "
+              "On yes: follow the `relay` skill's 'Handing over' steps, then tell the user to open a new session "
+              f"in this folder, which picks the handoff up by itself. On no: continue as before; {again}. "
+              "Don't repeat your previous answer.")
+    print(json.dumps({"decision": "block", "reason": reason}, ensure_ascii=False))
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="relay.py", description=__doc__.splitlines()[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("context").set_defaults(fn=cmd_context)
+    sub.add_parser("stop").set_defaults(fn=cmd_stop)
     sub.add_parser("gather").set_defaults(fn=cmd_gather)
     p = sub.add_parser("save")
     p.add_argument("--title", required=True)

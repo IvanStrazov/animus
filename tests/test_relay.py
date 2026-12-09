@@ -173,6 +173,58 @@ class RelayTest(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn('"Hooked"', r.stdout)
 
+    def transcript(self, *tokens, sidechain=0):
+        t = self.tmp / "t.jsonl"
+        lines = [json.dumps({"type": "user", "message": {"role": "user", "content": "hi"}})]
+        for n in tokens:
+            lines.append(json.dumps({"type": "assistant", "message": {"role": "assistant", "model": "m", "usage": {
+                "input_tokens": 2, "cache_read_input_tokens": n - 2, "cache_creation_input_tokens": 0}}}))
+        if sidechain:
+            lines.append(json.dumps({"type": "assistant", "isSidechain": True, "message": {
+                "usage": {"input_tokens": sidechain}}}))
+        t.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        return t
+
+    def stop(self, t, sid="s1", **extra):
+        payload = dict({"session_id": sid, "transcript_path": str(t)}, **extra)
+        r = self.run_r("stop", stdin=json.dumps(payload))
+        return json.loads(r.stdout) if r.stdout.strip() else None
+
+    def test_stop_offers_once_per_threshold(self):
+        self.env["RELAY_STATE_FILE"] = str(self.tmp / "offers.json")
+        self.assertIsNone(self.stop(self.transcript(50_000, 90_000)))            # 45%: quiet
+        out = self.stop(self.transcript(50_000, 110_000, sidechain=150_000))     # 55%, sidechain ignored
+        self.assertEqual(out["decision"], "block")
+        self.assertIn("55% full", out["reason"])
+        self.assertIn("80%", out["reason"])
+        self.assertIsNone(self.stop(self.transcript(120_000)))                   # already offered at 50
+        self.assertIsNotNone(self.stop(self.transcript(120_000), sid="other"))   # per session
+        out = self.stop(self.transcript(170_000))                                # 85%: second offer
+        self.assertIn("don't ask again in this session", out["reason"])
+        self.assertIsNone(self.stop(self.transcript(190_000)))
+        self.assertIsNone(self.stop(self.transcript(40_000)))                    # compacted: reset
+        self.assertIsNotNone(self.stop(self.transcript(105_000)))
+
+    def test_stop_window_loop_guard_and_off(self):
+        self.env["RELAY_STATE_FILE"] = str(self.tmp / "offers.json")
+        self.assertIsNone(self.stop(self.transcript(300_000)))                   # 1M window: 30%
+        self.assertIsNone(self.stop(self.transcript(150_000), sid="g", stop_hook_active=True))
+        self.assertIsNone(self.run_r("stop", stdin="not json").stdout.strip() or None)
+        self.env["RELAY_CONTEXT_WINDOW"] = "100000"
+        self.assertIn("60% full", self.stop(self.transcript(60_000), sid="w")["reason"])
+        self.env["RELAY_OFFER_AT"] = "0"
+        self.assertIsNone(self.stop(self.transcript(99_000), sid="off"))
+
+    def test_stop_hook_command_runs(self):
+        hooks = json.loads((ROOT / "hooks" / "hooks.json").read_text(encoding="utf-8"))
+        cmd = hooks["hooks"]["Stop"][0]["hooks"][0]["command"]
+        env = dict(self.env, CLAUDE_PLUGIN_ROOT=ROOT.as_posix(), RELAY_STATE_FILE=str(self.tmp / "o.json"))
+        payload = json.dumps({"session_id": "h", "transcript_path": str(self.transcript(150_000))})
+        r = subprocess.run([BASH, "-c", cmd], input=payload, cwd=str(self.proj),
+                           env=env, capture_output=True, text=True, encoding="utf-8", errors="replace")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(json.loads(r.stdout)["decision"], "block")
+
 
 if __name__ == "__main__":
     unittest.main()

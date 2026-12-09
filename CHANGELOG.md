@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.0 — 2026-12-09
+- New `Stop` hook (`relay.py stop`): when the context passes 50% and again 80%, Claude asks once, with yes/no buttons, whether to save the context and continue in a fresh session. Context = input + cached tokens of the last main-chain reply; window 200k, or 1M once a session goes past 200k. Offers are remembered per session and reset after compaction. Never loops (`stop_hook_active`), never breaks a turn.
+- `RELAY_OFFER_AT` (default `50,80`, `0` = off), `RELAY_CONTEXT_WINDOW`, `RELAY_STATE_FILE`.
+
 ## 0.4.2 — 2026-11-17
 - Skill: more Russian trigger phrases.
 
