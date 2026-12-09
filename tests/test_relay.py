@@ -1,0 +1,251 @@
+"""End-to-end tests for scripts/relay.py (stdlib unittest, no dependencies)."""
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SCRIPT = ROOT / "scripts" / "relay.py"
+
+
+def find_bash():
+    if os.name != "nt":
+        return shutil.which("bash")
+    git = shutil.which("git")
+    cands = [Path(git).resolve().parent.parent / "bin" / "bash.exe"] if git else []
+    cands.append(Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "Git" / "bin" / "bash.exe")
+    return next((str(c) for c in cands if c.is_file()), None)
+
+
+BASH = find_bash()
+
+
+class RelayTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.proj = self.tmp / "proj"
+        self.proj.mkdir()
+        self.env = dict(os.environ, JOURNAL_GLOBAL_DIR=str(self.tmp / "journal"),
+                        CLAUDE_ECOSYSTEM_FILE=str(self.tmp / "eco.json"), PYTHONIOENCODING="utf-8")
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def run_r(self, *args, stdin="", ok=True, cwd=None):
+        r = subprocess.run([sys.executable, str(SCRIPT), *args], input=stdin, cwd=str(cwd or self.proj),
+                           env=self.env, capture_output=True, text=True, encoding="utf-8")
+        if ok:
+            self.assertEqual(r.returncode, 0, r.stderr)
+        return r
+
+    def ctx(self):
+        return self.run_r("context", stdin=json.dumps({"cwd": str(self.proj)})).stdout
+
+    def test_save_context_take_cycle(self):
+        self.assertEqual(self.ctx(), "")  # nothing waiting: silent
+        r = self.run_r("save", "--title", "Парсер: этап 2", stdin="Goal: g\nNext step: run tests")
+        self.assertIn("saved 2 lines", r.stdout)
+        d = self.proj / ".journal" / "relay"
+        files = list(d.glob("*.md"))
+        self.assertEqual(len(files), 1)
+        self.assertTrue(files[0].read_text(encoding="utf-8").startswith("# Парсер: этап 2"))
+        self.assertEqual((self.proj / ".journal" / ".gitignore").read_text(encoding="utf-8"), "*\n")
+        out = self.ctx()
+        self.assertIn('[relay] handoff waiting: "Парсер: этап 2"', out)
+        self.assertIn("relay.py", out)
+        taken = self.run_r("take").stdout
+        self.assertIn("Next step: run tests", taken)
+        self.assertIn("marked as taken", taken)
+        self.assertEqual(self.ctx(), "")
+        self.assertIn("taken", self.run_r("list").stdout)
+        self.assertIn("no handoff waiting", self.run_r("take", ok=False).stderr)
+
+    def test_newest_in_same_minute_show_drop_and_guard(self):
+        self.assertIn("refused", self.run_r("save", "--title", "cut", stdin="Goal: g", ok=False).stderr)
+        self.run_r("save", "--title", "zzz real work", stdin="Goal: g\nNext step: a")
+        self.run_r("save", "--title", "aaa newest", stdin="Goal: g\nNext step: b")   # same minute
+        d = self.proj / ".journal" / "relay"
+        old, new = sorted(d.glob("*.md"), key=lambda f: "aaa" in f.name)
+        os.utime(old, (old.stat().st_mtime - 30, old.stat().st_mtime - 30))
+        self.assertIn("Next step: b", self.run_r("show").stdout)           # newest by save time, not by name
+        self.assertEqual(len(list(d.glob("*.md"))), 2)                    # show does not take
+        self.assertIn("dropped", self.run_r("drop", new.name).stdout)
+        self.assertIn("Next step: a", self.run_r("take").stdout)
+
+    def test_limits_and_projectless(self):
+        r = self.run_r("save", "--title", "x", stdin="\n".join(["l"] * 200), ok=False)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertNotEqual(self.run_r("save", "--title", "x", stdin="", ok=False).returncode, 0)
+        r = self.run_r("where", cwd=tempfile.gettempdir())
+        self.assertEqual(Path(r.stdout.strip()), self.tmp / "journal" / "relay")
+
+    def test_gather_in_git_repo(self):
+        if not shutil.which("git"):
+            self.skipTest("git not available")
+        g = lambda *a: subprocess.run(["git", *a], cwd=str(self.proj), capture_output=True)
+        g("init", "-q")
+        g("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "first commit")
+        (self.proj / "a.txt").write_text("x", encoding="utf-8")
+        (self.proj / ".journal" / "log").mkdir(parents=True)
+        (self.proj / ".journal" / "STATE.md").write_text("# s\nIn progress: thing\n", encoding="utf-8")
+        (self.proj / ".journal" / "log" / "2026-11.md").write_text(
+            "## 2026-11-17 10:00 #t — Did a thing\nDone: x\nNext: y\n", encoding="utf-8")
+        out = self.run_r("gather").stdout
+        self.assertIn("first commit", out)
+        self.assertIn("a.txt", out)
+        self.assertIn("In progress: thing", out)
+        self.assertIn("Did a thing", out)
+
+    def test_check_safe_to_close(self):
+        if not shutil.which("git"):
+            self.skipTest("git not available")
+        g = lambda cwd, *a: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *a],
+                                           cwd=str(cwd), capture_output=True)
+        work = self.tmp / "scratch-workspaces" / "s1"   # looks like a temporary session folder
+        repo = work / "repo"
+        repo.mkdir(parents=True)
+        bare = self.tmp / "remote.git"
+        g(self.tmp, "init", "-q", "--bare", str(bare))
+        g(repo, "init", "-q", "-b", "main")
+        (repo / "a.txt").write_text("x", encoding="utf-8")
+        g(repo, "add", "-A")
+        g(repo, "commit", "-q", "-m", "c1")
+        check = lambda: self.run_r("check", str(work), ok=False)
+
+        r = check()                                      # committed, but there is no remote
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("no remote", r.stdout)
+        g(repo, "remote", "add", "origin", str(bare))
+        g(repo, "push", "-q", "-u", "origin", "main")
+        r = check()
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertIn("SAFE to close", r.stdout)
+        self.assertIn("no handoff waiting", r.stdout)    # a note, not a blocker
+
+        (repo / "a.txt").write_text("changed", encoding="utf-8")
+        (repo / "new.txt").write_text("n", encoding="utf-8")
+        r = check()
+        self.assertIn("1 uncommitted change(s): a.txt", r.stdout)
+        self.assertIn("1 untracked file(s): new.txt", r.stdout)
+        g(repo, "add", "-A")
+        g(repo, "commit", "-q", "-m", "c2")
+        r = check()
+        self.assertIn("ahead 1", r.stdout)               # committed but not pushed
+        g(repo, "push", "-q")
+        (work / "notes.md").write_text("only here", encoding="utf-8")
+        r = check()
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("will be deleted with the session: notes.md", r.stdout)
+        (work / "notes.md").unlink()
+        self.assertEqual(check().returncode, 0)
+
+    def test_check_local_repo_without_remote_is_a_note(self):
+        g = lambda cwd, *a: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *a],
+                                           cwd=str(cwd), capture_output=True)
+        repo = self.tmp / "projects" / "hobby"   # a kept folder, not a temporary session one
+        repo.mkdir(parents=True)
+        g(repo, "init", "-q", "-b", "main")
+        (repo / "a.txt").write_text("x", encoding="utf-8")
+        g(repo, "add", "-A")
+        g(repo, "commit", "-q", "-m", "c1")
+        r = self.run_r("check", str(repo), ok=False)
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertIn("· hobby: no remote", r.stdout)
+        self.assertIn("SAFE to close", r.stdout)
+        (repo / "a.txt").write_text("changed", encoding="utf-8")
+        r = self.run_r("check", str(repo), ok=False)
+        self.assertEqual(r.returncode, 0, r.stdout)        # a kept folder loses nothing when the session goes
+        self.assertIn("! hobby: 1 uncommitted change(s): a.txt", r.stdout)
+        self.assertIn("Not backed up yet", r.stdout)
+
+    @unittest.skipUnless(BASH, "bash not available")
+    def test_hook_command_runs(self):
+        self.run_r("save", "--title", "Hooked", stdin="Goal: g\nNext step: x")
+        hooks = json.loads((ROOT / "hooks" / "hooks.json").read_text(encoding="utf-8"))
+        cmd = hooks["hooks"]["SessionStart"][0]["hooks"][0]["command"]
+        env = dict(self.env, CLAUDE_PLUGIN_ROOT=ROOT.as_posix())
+        r = subprocess.run([BASH, "-c", cmd], input=json.dumps({"cwd": str(self.proj)}), cwd=str(self.proj),
+                           env=env, capture_output=True, text=True, encoding="utf-8", errors="replace")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn('"Hooked"', r.stdout)
+
+    def transcript(self, *tokens, sidechain=0):
+        t = self.tmp / "t.jsonl"
+        lines = [json.dumps({"type": "user", "message": {"role": "user", "content": "hi"}})]
+        for n in tokens:
+            lines.append(json.dumps({"type": "assistant", "message": {"role": "assistant", "model": "m", "usage": {
+                "input_tokens": 2, "cache_read_input_tokens": n - 2, "cache_creation_input_tokens": 0}}}))
+        if sidechain:
+            lines.append(json.dumps({"type": "assistant", "isSidechain": True, "message": {
+                "usage": {"input_tokens": sidechain}}}))
+        t.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        return t
+
+    def stop(self, t, sid="s1", **extra):
+        payload = dict({"session_id": sid, "transcript_path": str(t)}, **extra)
+        r = self.run_r("stop", stdin=json.dumps(payload))
+        return json.loads(r.stdout) if r.stdout.strip() else None
+
+    def test_stop_offers_once_per_threshold(self):
+        self.env["RELAY_STATE_FILE"] = str(self.tmp / "offers.json")
+        self.assertIsNone(self.stop(self.transcript(50_000, 90_000)))            # 45%: quiet
+        out = self.stop(self.transcript(50_000, 110_000, sidechain=150_000))     # 55%, sidechain ignored
+        self.assertEqual(out["decision"], "block")
+        self.assertIn("55% full", out["reason"])
+        self.assertIn("80%", out["reason"])
+        self.assertIsNone(self.stop(self.transcript(120_000)))                   # already offered at 50
+        self.assertIsNotNone(self.stop(self.transcript(120_000), sid="other"))   # per session
+        out = self.stop(self.transcript(170_000))                                # 85%: second offer
+        self.assertIn("don't ask again in this session", out["reason"])
+        self.assertIsNone(self.stop(self.transcript(190_000)))
+        self.assertIsNone(self.stop(self.transcript(40_000)))                    # compacted: reset
+        self.assertIsNotNone(self.stop(self.transcript(105_000)))
+
+    def test_stop_window_loop_guard_and_off(self):
+        self.env["RELAY_STATE_FILE"] = str(self.tmp / "offers.json")
+        self.assertIsNone(self.stop(self.transcript(300_000)))                   # 1M window: 30%
+        self.assertIsNone(self.stop(self.transcript(150_000), sid="g", stop_hook_active=True))
+        self.assertIsNone(self.run_r("stop", stdin="not json").stdout.strip() or None)
+        self.env["RELAY_CONTEXT_WINDOW"] = "100000"
+        self.assertIn("60% full", self.stop(self.transcript(60_000), sid="w")["reason"])
+        self.env["RELAY_OFFER_AT"] = "0"
+        self.assertIsNone(self.stop(self.transcript(99_000), sid="off"))
+
+    def test_stop_hook_command_runs(self):
+        hooks = json.loads((ROOT / "hooks" / "hooks.json").read_text(encoding="utf-8"))
+        cmd = hooks["hooks"]["Stop"][0]["hooks"][0]["command"]
+        env = dict(self.env, CLAUDE_PLUGIN_ROOT=ROOT.as_posix(), RELAY_STATE_FILE=str(self.tmp / "o.json"))
+        payload = json.dumps({"session_id": "h", "transcript_path": str(self.transcript(150_000))})
+        r = subprocess.run([BASH, "-c", cmd], input=payload, cwd=str(self.proj),
+                           env=env, capture_output=True, text=True, encoding="utf-8", errors="replace")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(json.loads(r.stdout)["decision"], "block")
+
+    def test_context_after_clear_takes_fresh_handoff(self):
+        self.run_r("save", "--title", "Old", stdin="Goal: g\nNext step: old")
+        d = self.proj / ".journal" / "relay"
+        old = next(d.glob("*.md"))
+        t = old.stat().st_mtime - 3600
+        os.utime(old, (t, t))
+        clear = json.dumps({"cwd": str(self.proj), "source": "clear"})
+        out = self.run_r("context", stdin=clear).stdout                       # only a stale one: just listed
+        self.assertNotIn("Continuing after /clear", out)
+        self.assertIn('handoff waiting: "Old"', out)
+        self.run_r("save", "--title", "Fresh", stdin="Goal: g\nNext step: run the tests")
+        out = self.run_r("context", stdin=json.dumps({"cwd": str(self.proj), "source": "startup"})).stdout
+        self.assertNotIn("Continuing after /clear", out)                     # plain start: not taken
+        out = self.run_r("context", stdin=clear).stdout
+        self.assertIn("[relay] Continuing after /clear", out)
+        self.assertIn("Next step: run the tests", out)
+        self.assertIn('handoff waiting: "Old"', out)
+        self.assertFalse(any("fresh" in f.name for f in d.glob("*.md")))
+        self.assertTrue(any("fresh" in f.name for f in (d / "taken").glob("*.md")))
+        self.assertNotIn("Continuing", self.run_r("context", stdin=clear).stdout)  # once only
+
+
+if __name__ == "__main__":
+    unittest.main()
