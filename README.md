@@ -28,7 +28,7 @@ The name nods to the memory machine from Assassin's Creed and to the Latin *anim
 /plugin install animus@animus
 ```
 
-Requires Python 3.9+ on `PATH` (`python3` or `python`). Works on macOS, Linux and Windows (Git Bash, which Claude Code uses on Windows). Update later with `/plugin marketplace update animus`.
+Requires Python 3.9+ on `PATH` (`python3` or `python`). Works on macOS, Linux and Windows (Git Bash, which Claude Code uses on Windows). To update: `/plugin` → *Marketplaces* → `animus` → **Update marketplace** (or `claude plugin update animus@animus` in a shell). Third-party marketplaces do not auto-update by default: turn it on in the same menu, or set `"autoUpdate": true` next to `source` in the `animus` entry of `extraKnownMarketplaces` in `~/.claude/settings.json`.
 
 ### Moving from the six separate plugins
 
