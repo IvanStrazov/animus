@@ -238,6 +238,8 @@ class RelayTest(unittest.TestCase):
         self.run_r("save", "--title", "Fresh", stdin="Goal: g\nNext step: run the tests")
         out = self.run_r("context", stdin=json.dumps({"cwd": str(self.proj), "source": "startup"})).stdout
         self.assertNotIn("Continuing after /clear", out)                     # plain start: not taken
+        self.assertIn("only a go-ahead", out)                                # ...but «го» means take it
+        self.assertIn('newest handoff ("Fresh")', out)
         out = self.run_r("context", stdin=clear).stdout
         self.assertIn("[relay] Continuing after /clear", out)
         self.assertIn("Next step: run the tests", out)
@@ -245,6 +247,9 @@ class RelayTest(unittest.TestCase):
         self.assertFalse(any("fresh" in f.name for f in d.glob("*.md")))
         self.assertTrue(any("fresh" in f.name for f in (d / "taken").glob("*.md")))
         self.assertNotIn("Continuing", self.run_r("context", stdin=clear).stdout)  # once only
+
+    def test_context_without_handoff_is_silent(self):
+        self.assertEqual(self.ctx().strip(), "")
 
 
 if __name__ == "__main__":

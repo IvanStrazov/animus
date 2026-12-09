@@ -8,7 +8,8 @@ while a handoff is waiting, and takes it with `take`.
 
 Commands:
   context                  SessionStart hook: one line per waiting handoff, nothing otherwise;
-                           after /clear, takes a handoff saved in the last RELAY_CLEAR_WINDOW_MIN (15) min
+                           after /clear, takes a handoff saved in the last RELAY_CLEAR_WINDOW_MIN (15) min;
+                           otherwise tells Claude that a bare «го» as the first message means "take the newest"
   gather                   facts for writing a handoff: git state, STATE.md, recent journal entries
   save --title T           stdin -> a new handoff file (<= RELAY_MAX_LINES lines)
   take [FILE]              print the newest waiting handoff (or FILE) and mark it taken
@@ -185,6 +186,11 @@ def cmd_context(_):
     cmd = f'"{sys.executable}" "{SCRIPT}"'
     for f in files[-3:]:
         print(f"[relay] handoff waiting: \"{title_of(f)}\" ({age(f)}). To continue it: {cmd} take")
+    if files:
+        print(f"[relay] If the user's first message is only a go-ahead to continue (e.g. «го», «давай», «продолжай», "
+              f"\"go\", \"continue\") and names no other task, that is the go-ahead for the newest handoff "
+              f"(\"{title_of(files[-1])}\"): run `take`, say in one line what you are continuing, then do its "
+              f"Next step within the approvals it lists, without another confirmation round.")
 
 
 def cmd_gather(_):

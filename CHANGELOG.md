@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.1 — 2026-12-09
+- relay: on a normal start or resume with a handoff waiting, a bare go-ahead («го», «продолжай», "go") as the first message now means "take the newest handoff and do its Next step", with no extra confirmation round. Nothing is taken automatically, so parallel sessions don't grab each other's handoffs.
+
 ## 1.0.0 — 2026-12-09
 - The six Animus plugins are now one plugin, `animus`, from one marketplace: one install, one version, one update. Skills: `journal`, `portrait`, `brief`, `limits`, `relay`, `review` (shown as `animus:journal` etc.).
 - Data stays where it was: `~/journal`, `<project>/.journal/`, relay handoffs, reviews, `~/.claude/portrait/`, `~/.claude/animus/limits.json`. Keys in `~/.claude/ecosystem.json` are unchanged.
