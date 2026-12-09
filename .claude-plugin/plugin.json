@@ -1,6 +1,6 @@
 {
   "name": "animus-relay",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Hand work over to a fresh Claude Code session without losing the thread: a short handoff file next to the project journal, shown at the next session start until it is picked up; plus a check that the session is safe to close or delete.",
   "author": {
     "name": "Ivan Strazov",

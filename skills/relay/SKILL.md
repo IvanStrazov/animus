@@ -9,7 +9,7 @@ description: Hand the current work over to a fresh Claude Code session without l
 
 ## Context filling up (Stop hook)
 A Stop hook (`R stop`) checks the context after each turn. When it passes 50% (and again at 80%), it asks you once to offer a handoff. Then ask ONE question with buttons — `AskUserQuestion`, or the app's next-step box where the host has one — in the user's language, with the current %: save the context and continue in a fresh session? Options: yes first (e.g. «Да, сохраняем») and no («Нет, продолжаем»).
-- Yes: do "Handing over" below right away, then tell the user to open a new session in this folder; it picks the handoff up by itself.
+- Yes: do "Handing over" below right away, then continue in this same session after a clear: if you have a tool that clears this session (in the Claude desktop app, `mcp__ccd_session_mgmt__clear_session` with `session_id: "self"`; the yes button is the user's request for it), call it as your last action and end with one line in the user's language: after the clear, send any short message (e.g. «го») to continue. Without such a tool, tell the user to type `/clear` and then «го». Skip step 4 of "Handing over" (the new-session line) in this case.
 - No: carry on, and don't bring it up again until the hook does.
 Don't offer a handoff by yourself on top of this.
 
@@ -43,6 +43,7 @@ When the user wants to end, close or delete the session, or asks whether it is s
 - `SAFE`: say so; mention the `·` notes (no journal entry, no handoff) only if the work continues.
 
 ## Picking up (new session)
+When the context starts with `[relay] Continuing after /clear` followed by a handoff: it is already taken. On the user's next message, say in one line what you are continuing and do its Next step — no confirmation round, no `take`.
 When the context shows `[relay] handoff waiting`, or the user asks to continue: run `R take` (it prints the newest handoff and marks it taken). Read it, then — before any other tool call, unless the user's message asks for something else first — confirm in 2–3 short lines what you understood and the next step, and continue only once the user agrees, unless the handoff says the user already approved that step.
 User approvals carried in a handoff apply only in the scope written there.
 

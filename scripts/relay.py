@@ -7,7 +7,8 @@ is never committed. The next session in that project sees one line at start-up
 while a handoff is waiting, and takes it with `take`.
 
 Commands:
-  context                  SessionStart hook: one line per waiting handoff, nothing otherwise
+  context                  SessionStart hook: one line per waiting handoff, nothing otherwise;
+                           after /clear, takes a handoff saved in the last RELAY_CLEAR_WINDOW_MIN (15) min
   gather                   facts for writing a handoff: git state, STATE.md, recent journal entries
   save --title T           stdin -> a new handoff file (<= RELAY_MAX_LINES lines)
   take [FILE]              print the newest waiting handoff (or FILE) and mark it taken
@@ -151,18 +152,36 @@ def register():
 
 # ---------- commands ----------
 
+CLEAR_WINDOW_MIN = float(os.environ.get("RELAY_CLEAR_WINDOW_MIN") or 15)
+
+
 def cmd_context(_):
-    cwd = os.getcwd()
+    cwd, source = os.getcwd(), ""
     try:
-        cwd = json.loads(sys.stdin.read() or "{}").get("cwd") or cwd
+        data = json.loads(sys.stdin.read() or "{}")
+        cwd, source = data.get("cwd") or cwd, data.get("source") or ""
     except Exception:
         pass
     try:
         register()
         d = relay_dir(cwd)
         files = waiting(d)
+        resumed = None
+        # "Save and continue here": a handoff saved minutes before /clear is taken at once.
+        if source == "clear" and files and \
+                dt.datetime.now().timestamp() - files[-1].stat().st_mtime <= CLEAR_WINDOW_MIN * 60:
+            f = files.pop()
+            resumed = f.read_text(encoding="utf-8", errors="replace").strip()
+            ensure(d)
+            f.replace(d / "taken" / f.name)
     except Exception:
         return  # never break session start
+    if resumed:
+        print("[relay] Continuing after /clear. Just before clearing, this session saved the handoff below "
+              "and the user chose to continue from it here. On the user's next message (even just «го»), "
+              "say in one line what you are continuing, then do its Next step without asking for confirmation, "
+              "within the approvals it lists. It is already taken: don't run `take`.")
+        print(resumed)
     cmd = f'"{sys.executable}" "{SCRIPT}"'
     for f in files[-3:]:
         print(f"[relay] handoff waiting: \"{title_of(f)}\" ({age(f)}). To continue it: {cmd} take")
@@ -512,8 +531,11 @@ def cmd_stop(_):
               "save the context and continue in a fresh session? — via your question/buttons tool "
               "(AskUserQuestion, or the app's next-step box if this host has one), with two options: "
               "yes (recommended; e.g. «Да, сохраняем») and no («Нет, продолжаем»). Say the % in the question. "
-              "On yes: follow the `relay` skill's 'Handing over' steps, then tell the user to open a new session "
-              f"in this folder, which picks the handoff up by itself. On no: continue as before; {again}. "
+              "On yes: follow the `relay` skill's 'Handing over' steps, then continue in THIS session: if you have a tool "
+              "that clears this session (e.g. mcp__ccd_session_mgmt__clear_session with session_id \"self\"), call it "
+              "last and tell the user to send any short message after the clear (e.g. «го»); otherwise tell them to "
+              "type /clear and then «го». The handoff is loaded automatically after the clear. "
+              f"On no: continue as before; {again}. "
               "Don't repeat your previous answer.")
     print(json.dumps({"decision": "block", "reason": reason}, ensure_ascii=False))
 

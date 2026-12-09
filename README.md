@@ -40,7 +40,7 @@ Handoffs live in `<project>/.journal/relay/` (or `~/journal/relay/` without a pr
 
 **Safe to close?** Say "we're done" or "can I delete this session?" and Claude runs `relay.py check`: every git repo in the session folder and below is checked for uncommitted, untracked, unpushed or stashed work, and, in a temporary session folder, files that live in no repo and would vanish with it. You get `SAFE to close` or a list of what to fix first. Nothing is committed or pushed without your yes.
 
-**Context filling up?** When a session's context passes 50% (and again at 80%), a `Stop` hook has Claude ask you once, with buttons: save the context and continue in a fresh session — yes / no. Thresholds: `RELAY_OFFER_AT` (default `50,80`, `0` = off); the window is taken as 200k, or 1M once a session goes past 200k (`RELAY_CONTEXT_WINDOW` to override).
+**Context filling up?** When a session's context passes 50% (and again at 80%), a `Stop` hook has Claude ask you once, with buttons: save the context and continue in a fresh session — yes / no. On yes, Claude saves the handoff and clears the session itself where the host allows it (the Claude desktop app; in the terminal you type `/clear`); after the clear the handoff is loaded automatically, and one short message («го») continues the work in the same session. Thresholds: `RELAY_OFFER_AT` (default `50,80`, `0` = off); the window is taken as 200k, or 1M once a session goes past 200k (`RELAY_CONTEXT_WINDOW` to override).
 
 Unlike handoff tools that summarise automatically before compaction, a relay is written on purpose and carries what a summary loses: decisions with reasons, approvals with scope, dead ends.
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.1 — 2026-12-09
+- "Save and continue here": on yes to the context offer, Claude saves the handoff and clears this session itself where the host has a tool for it (Claude desktop app), else asks you to type `/clear`.
+- After `/clear`, the SessionStart hook takes a handoff saved in the last 15 min (`RELAY_CLEAR_WINDOW_MIN`) and puts it straight into the context: one short message continues the work, with no confirmation round.
+
 ## 0.5.0 — 2026-12-09
 - New `Stop` hook (`relay.py stop`): when the context passes 50% and again 80%, Claude asks once, with yes/no buttons, whether to save the context and continue in a fresh session. Context = input + cached tokens of the last main-chain reply; window 200k, or 1M once a session goes past 200k. Offers are remembered per session and reset after compaction. Never loops (`stop_hook_active`), never breaks a turn.
 - `RELAY_OFFER_AT` (default `50,80`, `0` = off), `RELAY_CONTEXT_WINDOW`, `RELAY_STATE_FILE`.
