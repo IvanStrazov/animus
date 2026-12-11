@@ -280,6 +280,34 @@ class RelayTest(unittest.TestCase):
         (user / "settings.json").unlink()                                             # nothing: default 200k
         self.assertIn("of 200k tokens, default", self.stop(self.transcript(110_000), sid="g", **payload)["reason"])
 
+    def test_clear_finds_handoff_saved_in_a_child_project(self):
+        # session started in a folder of repos, handoff saved from inside one repo (the shell's cwd)
+        child = self.proj / "repo"
+        (child / ".git").mkdir(parents=True)
+        subprocess.run(["git", "init", "-q", str(child)], capture_output=True)
+        self.run_r("save", "--title", "Child work", stdin="Goal: g\nNext step: go on", cwd=child)
+        cd = child / ".journal" / "relay"
+        self.assertEqual(len(list(cd.glob("*.md"))), 1)
+        out = self.run_r("context", stdin=json.dumps({"cwd": str(self.proj), "source": "startup"})).stdout
+        self.assertIn('handoff waiting in repo: "Child work"', out)
+        self.assertIn("take \"", out)                                         # take by full path
+        out = self.run_r("context", stdin=json.dumps({"cwd": str(self.proj), "source": "clear"})).stdout
+        self.assertIn("Continuing after /clear", out)
+        self.assertIn("Next step: go on", out)
+        self.assertEqual(list(cd.glob("*.md")), [])
+        self.assertEqual(len(list((cd / "taken").glob("*.md"))), 1)
+        out = self.run_r("context", stdin=json.dumps({"cwd": str(self.proj), "source": "clear"})).stdout
+        self.assertIn("no handoff was saved", out)                            # says so instead of a blank start
+        # and the reverse: saved in the parent, session cleared inside the child
+        self.run_r("save", "--title", "Parent work", stdin="Goal: g\nNext step: p")
+        out = self.run_r("context", stdin=json.dumps({"cwd": str(child), "source": "clear"}), cwd=child).stdout
+        self.assertIn("Next step: p", out)
+        # take FILE by full path marks it taken in its own folder
+        self.run_r("save", "--title", "Third", stdin="Goal: g\nNext step: t", cwd=child)
+        f = next(cd.glob("*.md"))
+        self.assertIn("Next step: t", self.run_r("take", f.as_posix()).stdout)
+        self.assertFalse(f.exists())
+
     def test_context_without_handoff_is_silent(self):
         self.assertEqual(self.ctx().strip(), "")
 

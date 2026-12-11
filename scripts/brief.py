@@ -150,15 +150,24 @@ def ago(when, now):
 
 
 def limits_lines():
+    return plugin_lines("animus-limits", ["check"])
+
+
+def coach_lines():
+    """Up to 3 tips from animus-coach: where the last week's limit went for avoidable reasons."""
+    return plugin_lines("animus-coach", ["tips"])
+
+
+def plugin_lines(name, args):
     try:
         e = json.loads(ECO_FILE.read_text(encoding="utf-8"))
-        cmd = e.get("plugins", {}).get("animus-limits", {}).get("cmd")
+        cmd = e.get("plugins", {}).get(name, {}).get("cmd")
         if not cmd:
             return []
         # non-POSIX split keeps Windows backslashes but also keeps the quotes: strip them
         argv = [t[1:-1] if len(t) > 1 and t[0] == t[-1] == '"' else t
                 for t in shlex.split(cmd, posix=os.name != "nt")]
-        r = subprocess.run(argv + ["check"], capture_output=True,
+        r = subprocess.run(argv + args, capture_output=True,
                            text=True, encoding="utf-8", errors="replace", timeout=60)
         return [l for l in r.stdout.splitlines() if l.strip()]
     except Exception:
@@ -249,6 +258,10 @@ def cmd_show(a):
     if lim:
         out.append("Limits:")
         out += [f"   {l}" for l in lim]
+    tips = coach_lines()
+    if tips:
+        out.append("Tips (last 7 days):")
+        out += [f"   {l}" for l in tips]
     if len(out) > a.max_lines:
         cut = len(out) - a.max_lines + 1
         out = out[:a.max_lines - 1] + [f"(+{cut} lines; use --days or --max-lines)"]

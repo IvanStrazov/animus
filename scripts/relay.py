@@ -158,6 +158,46 @@ def register():
 CLEAR_WINDOW_MIN = float(os.environ.get("RELAY_CLEAR_WINDOW_MIN") or 15)
 
 
+NEARBY_HOURS = float(os.environ.get("RELAY_NEARBY_HOURS") or 24)
+
+
+def nearby_relay_dirs(cwd, depth=2):
+    """Relay dirs of the projects around cwd: its parent folders' and the projects up to `depth` levels below.
+    A session started in a folder of repos often saves its handoff from inside one repo (the shell's cwd),
+    and the reverse; without this, /clear would not find it."""
+    own = relay_dir(cwd)
+    out, seen = [], {str(own).lower()}
+
+    def add(d):
+        k = str(d).lower()
+        if k not in seen and d.is_dir():
+            seen.add(k)
+            out.append(d)
+    try:
+        p = Path(cwd).resolve()
+    except (OSError, RuntimeError):
+        return out
+    home = Path.home().resolve()
+    for q in p.parents:
+        if q == home or q == q.parent:
+            break
+        add(q / ".journal" / "relay")
+
+    def walk(d, level):
+        if level > depth:
+            return
+        try:
+            kids = [k for k in d.iterdir() if k.is_dir() and k.name not in SKIP_DIRS and not k.name.startswith(".")]
+        except OSError:
+            return
+        for k in kids:
+            add(k / ".journal" / "relay")
+            walk(k, level + 1)
+    if p != home:
+        walk(p, 1)
+    return out
+
+
 def cmd_context(_):
     cwd, source = os.getcwd(), ""
     try:
@@ -165,18 +205,26 @@ def cmd_context(_):
         cwd, source = data.get("cwd") or cwd, data.get("source") or ""
     except Exception:
         pass
+    now = dt.datetime.now().timestamp()
     try:
         register()
         d = relay_dir(cwd)
         files = waiting(d)
+        # handoffs saved from a project next to this one (parent or child folder), recent ones only
+        near = sorted((f for nd in nearby_relay_dirs(cwd) for f in waiting(nd)
+                       if now - f.stat().st_mtime <= NEARBY_HOURS * 3600),
+                      key=lambda f: (f.stat().st_mtime, f.name))
         resumed = None
-        # "Save and continue here": a handoff saved minutes before /clear is taken at once.
-        if source == "clear" and files and \
-                dt.datetime.now().timestamp() - files[-1].stat().st_mtime <= CLEAR_WINDOW_MIN * 60:
-            f = files.pop()
-            resumed = f.read_text(encoding="utf-8", errors="replace").strip()
-            ensure(d)
-            f.replace(d / "taken" / f.name)
+        # "Save and continue here": a handoff saved minutes before /clear is taken at once,
+        # wherever it was saved (here or in a project next to this one).
+        if source == "clear":
+            cands = sorted(files + near, key=lambda f: (f.stat().st_mtime, f.name))
+            if cands and now - cands[-1].stat().st_mtime <= CLEAR_WINDOW_MIN * 60:
+                f = cands[-1]
+                (files if f in files else near).remove(f)
+                resumed = f.read_text(encoding="utf-8", errors="replace").strip()
+                ensure(f.parent)
+                f.replace(f.parent / "taken" / f.name)
     except Exception:
         return  # never break session start
     if resumed:
@@ -185,14 +233,28 @@ def cmd_context(_):
               "say in one line what you are continuing, then do its Next step without asking for confirmation, "
               "within the approvals it lists. It is already taken: don't run `take`.")
         print(resumed)
+    elif source == "clear":
+        print(f"[relay] This session was cleared, but no handoff was saved in the last {CLEAR_WINDOW_MIN:g} min "
+              "here or in the projects next to this folder. If the user's next message expects you to continue "
+              "earlier work (e.g. just «го»), tell them in one line that no handoff was found and ask what to do; "
+              "don't guess the task.")
     cmd = f'"{sys.executable}" "{SCRIPT}"'
     for f in files[-3:]:
         print(f"[relay] handoff waiting: \"{title_of(f)}\" ({age(f)}). To continue it: {cmd} take")
+    for f in near[-3:]:
+        proj = f.parent.parent.parent.name
+        print(f"[relay] handoff waiting in {proj}: \"{title_of(f)}\" ({age(f)}). To continue it: "
+              f"{cmd} take \"{f.as_posix()}\"")
+    files = sorted(files + near, key=lambda f: (f.stat().st_mtime, f.name))
     if files:
         print(f"[relay] If the user's first message is only a go-ahead to continue (e.g. «го», «давай», «продолжай», "
               f"\"go\", \"continue\") and names no other task, that is the go-ahead for the newest handoff "
-              f"(\"{title_of(files[-1])}\"): run `take`, say in one line what you are continuing, then do its "
+              f"(\"{title_of(files[-1])}\"): run `{take_cmd(files[-1], d, cmd)}`, say in one line what you are continuing, then do its "
               f"Next step within the approvals it lists, without another confirmation round.")
+
+
+def take_cmd(f, d, cmd):
+    return f"{cmd} take" if f.parent == d else f'{cmd} take "{f.as_posix()}"'
 
 
 def cmd_gather(_):
@@ -276,10 +338,10 @@ def cmd_take(a):
     if not f.is_file():
         sys.exit(f"[relay] not found: {a.file}")
     print(f.read_text(encoding="utf-8", errors="replace"))
-    if f.parent == d:
-        ensure(d)
-        f.replace(d / "taken" / f.name)
-        print(f"[relay] marked as taken -> {d / 'taken' / f.name}")
+    if f.parent.name == "relay":  # a waiting one, here or in a project next to this one
+        ensure(f.parent)
+        f.replace(f.parent / "taken" / f.name)
+        print(f"[relay] marked as taken -> {f.parent / 'taken' / f.name}")
 
 
 def cmd_show(a):

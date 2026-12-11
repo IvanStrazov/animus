@@ -13,6 +13,7 @@ description: One compact status brief across all projects at once, from animus-j
    - **Stale:** projects marked STALE and the `Dormant` line (no entry within the window), one line each, only if any.
    - **Waiting on you:** next steps that need the user (an approval, an account, a decision), if any.
    - **Limits:** the `[limits]` lines, if the script printed any.
+   - **Tips:** the `Tips` lines (from animus-coach), one line each with their number, if the script printed any; `/coach` gives the details.
 3. End with one question: which thread to pick up. Do not start work on it before the user answers.
 
 Projects come from Claude Code transcripts plus the current folder. To drop an abandoned project from the brief: `B hide <name>` (`B unhide <name>` to bring it back); its journal stays untouched. `B where` lists the journals scanned. The hidden list is kept in `~/.claude/animus/brief.json` (survives restarts) and matches the project folder name. Run `B` from the session's working folder: that folder is always included.

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.0 — 2026-12-11
+- New skill `coach`: tips on spending less of the plan limit and wording prompts better, from your own transcripts, every tip with a number (weighted tokens, % of the week once calibrated). `coach.py scan` counts turns past 50% of the context, breaks longer than the cache life (5 min or 1 h, read from the transcript), huge tool outputs with their re-reads, files read 3+ times, Opus in subagents, and prompts followed by a correction, an interruption or a rejected tool call (with the round's cost). Claude writes the advice; the script only counts.
+- Two hooks: `UserPromptSubmit` (back after the cache expired with a big context: one line on saving a handoff before a break) and `PostToolUse` (a huge output: Claude reads in parts from then on). At most one hint per turn, 2 a day shown to the user (`COACH_PER_DAY`), once per session per kind, none when the prompt says it is urgent; `coach.py mute TYPE` silences a kind.
+- brief: a *Tips* block with up to three coach tips from the last week (`coach.py mute brief` hides it).
+- relay: start-up and `/clear` also find handoffs saved in the projects next to the session's folder (parent folders, and up to two levels below; `RELAY_NEARBY_HOURS`, default 24). Before, a session started in a folder of repos that saved its handoff from inside one repo found nothing after `/clear`. After `/clear` with no fresh handoff, Claude now says so instead of starting blank. `take FILE` with a full path marks it taken in its own folder.
+
 ## 1.1.0 — 2026-12-11
 - limits: no more dollars. Spend is shown in weighted tokens (`wt`: 1 = one fresh Opus input token; cache read 0.1, cache write 1.25, output 5; other models by price ratio) and, once calibrated, in % of the weekly plan limit. Fixed limits are set in weighted tokens (`set ui 50M`); old `$` limits keep working.
 - limits: plan-limit calibration. `snapshot` records a reading of the usage card, `statusline` records one whenever the % changes (via a stable launcher from `install-statusline`), `calibrate` stores the token mix since each window began and shows the size of the 5-hour and weekly limits per period, kept as an append-only history so changes to the limits show up. `calibrate --fit` estimates per-token-type weights (ridge regression on increments) once 20 increments exist.

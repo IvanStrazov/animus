@@ -31,6 +31,29 @@
           }
         ]
       }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/coach.py\" hook-prompt 2>/dev/null || python \"${CLAUDE_PLUGIN_ROOT}/scripts/coach.py\" hook-prompt",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Read|Bash|Grep|Glob|WebFetch|mcp__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/coach.py\" hook-tool 2>/dev/null || python \"${CLAUDE_PLUGIN_ROOT}/scripts/coach.py\" hook-tool",
+            "timeout": 10
+          }
+        ]
+      }
     ]
   }
 }
