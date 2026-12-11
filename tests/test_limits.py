@@ -166,11 +166,13 @@ class LimitsTest(unittest.TestCase):
         self.assertIn("1 snapshots, 1 newly calibrated", out)
         self.assertRegex(out, r"10\.0%\s+200K wt\s+2\.0M wt\s+400K\s+opus")   # limit = 200K / 10%; raw 40K / 10%
         self.assertIn("0 newly calibrated", self.run_l("calibrate"))  # rows are kept, not recomputed
+        self.run_l("snapshot", "--window", "week", "--pct", "10", "--resets-at", iso(reset - dt.timedelta(seconds=1)))
+        self.assertEqual(self.run_l("calibrate").count("opus"), 1)      # 1 s jitter: still one period
         rep = self.run_l("report")
         self.assertIn("10% of a weekly limit (limit ~2.0M wt, calibrated)", rep)
         self.assertRegex(rep, r"bot\s+10\.0%\s+200K wt\s+100%")
         cal = (self.claude / "animus" / "limit-calibration.jsonl").read_text(encoding="utf-8")
-        self.assertEqual(json.loads(cal)["mix"]["opus"], [0, 0, 0, 0, 40000])
+        self.assertEqual(json.loads(cal.splitlines()[0])["mix"]["opus"], [0, 0, 0, 0, 40000])
         self.assertIn("need 20", self.run_l("calibrate", "--fit"))
 
     def test_fit_recovers_weights(self):

@@ -464,6 +464,12 @@ def _iso(d):
     return d.astimezone(dt.timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
 
 
+def period_key(resets_at):
+    """One window instance: reset time rounded to 10 min (readings jitter by a second or so)."""
+    d = _utc(resets_at)
+    return int(round(d.timestamp() / 600)) if d else None
+
+
 def _read_jsonl(f):
     out = []
     try:
@@ -509,7 +515,7 @@ def add_snapshot(window, pct, resets_at, source, t=None, model=None, only_if_cha
             last = json.loads(state.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             last = {}
-        key = f"{window}|{row['resets_at'][:16]}"
+        key = f"{window}|{period_key(row['resets_at'])}"
         if last.get(window) == [key, pct]:
             return False
         last[window] = [key, pct]
@@ -622,10 +628,10 @@ def periods(window):
     for c in _read_jsonl(CALIB):
         if c.get("window") != window or not c.get("pct") or c["pct"] < 1 or not c.get("cost"):
             continue
-        k = (c.get("resets_at") or "")[:13]  # resets_at can jitter by seconds
+        k = period_key(c.get("resets_at"))
         if k not in best or c["pct"] > best[k]["pct"]:
             best[k] = c
-    return [best[k] for k in sorted(best)]
+    return [best[k] for k in sorted(best, key=lambda k: k or 0)]
 
 
 def limit_size(c):
@@ -649,7 +655,7 @@ def _fit(rows):
     rows = sorted(rows, key=lambda c: c["t"])
     X, y = [], []
     for a, b in zip(rows, rows[1:]):
-        if a["window"] != b["window"] or a["resets_at"][:13] != b["resets_at"][:13]:
+        if a["window"] != b["window"] or period_key(a["resets_at"]) != period_key(b["resets_at"]):
             continue
         dp = b["pct"] - a["pct"]
         if dp < 2:
