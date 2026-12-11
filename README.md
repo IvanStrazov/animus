@@ -83,11 +83,12 @@ Sessions without a project go to a shared `~/journal/` (`JOURNAL_GLOBAL_DIR`). L
 
 **Where did my plan limit go?** Spend attributed to **the work you did** — by journal task (the first tag of the entry written after the work), or by project, day, model.
 
-- **Limits**: "invest-bot ≤ 30% of my week" or "≤ $40 a week"; `check` warns at 80%.
+- **Limits**: "invest-bot ≤ 30% of my week" or "≤ 50M weighted tokens a week"; `check` warns at 80%.
+- **Plan-limit calibration**: snapshots of the plan's usage card (from the statusLine, or from the desktop app) are matched with the tokens spent since each window began, giving the size of the 5-hour and weekly limits per period — a history to see whether limits change. `report` then shows each task in % of the weekly limit.
 - **Estimate** before a big task: median and max cost of past sessions of that task, model mix, share of a week, and one way to make it cheaper.
-- Cost is counted from the `usage` of every model response in `~/.claude/projects/**.jsonl` (subagents included, duplicates removed), in API-equivalent USD: list prices per model family, cache writes ×1.25 / ×2, cache reads ×0.1 — the closest local proxy for how fast plan limits drain. Prices live at the top of `scripts/limits.py`.
+- Cost is counted from the `usage` of every model response in `~/.claude/projects/**.jsonl` (subagents included, duplicates removed), in weighted tokens (`wt`): one fresh Opus input token = 1, cache reads ×0.1, cache writes ×1.25 / ×2, output ×5, other models by their price ratio to Opus — a local proxy for how fast plan limits drain. Ratios live at the top of `scripts/limits.py`.
 
-Commands: `report [--days 7] [--by task|project|day|model]`, `set invest-bot 30%`, `unset`, `check`, `estimate invest-bot`. Config: `~/.claude/animus/limits.json`.
+Commands: `report [--days 7] [--by task|project|day|model]`, `set invest-bot 30%`, `unset`, `check`, `estimate invest-bot`, `calibrate [--fit]`, `snapshot`, `install-statusline`. Config: `~/.claude/animus/limits.json`; snapshots and calibration history: `limit-snapshots.jsonl`, `limit-calibration.jsonl` next to it.
 
 ## relay
 

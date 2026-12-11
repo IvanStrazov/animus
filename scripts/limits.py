@@ -5,17 +5,27 @@ Reads Claude Code transcripts (~/.claude/projects/**.jsonl, subagents included) 
 when present, animus-journal entries, and attributes every model response to the
 journal task it led to (the first tag of the entry written after it in that session).
 
-Cost unit: API-equivalent USD at list prices (PRICES below), with prompt caching:
-cache writes x1.25 (5 min) or x2 (1 h), cache reads x0.1. It is the closest local
-proxy for how fast plan limits drain; exact plan accounting is not public.
+Unit: weighted tokens (wt). 1 wt = one fresh Opus input token; cache reads count 0.1, cache writes
+1.25 (5 min) or 2 (1 h), output 5, and other models by their list price relative to Opus (PRICES
+below). Raw token counts are dominated by cheap cache reads; weighted tokens track how fast plan
+limits drain. Once snapshots of the plan's usage card exist, spend is also shown in % of the
+weekly limit (see calibration below).
 
 Commands:
   report [--days N] [--by task|project|day|model] [--top N]   spend table
-  set KEY LIMIT [--days N]     limit for a task tag or project: "30%" of your total, or "$40"
+  set KEY LIMIT [--days N]     limit for a task tag or project: "30%" of your total, or "50M" weighted tokens
   unset KEY
   check [--days N] [--at P]    limits at >= 80% (or P%), one line each (silent when all fine)
   estimate TERM...             past sessions of a task: median / max cost, models, requests
   where                        print the config path
+
+Plan-limit calibration (how big the 5-hour and weekly limits are, and how that changes over time):
+  snapshot --window 5h|week --pct P --resets-at T     record one reading of the plan's usage card
+  statusline                   statusLine command: prints the limits, records a snapshot when % changes
+  install-statusline [--print] write the stable launcher ~/.claude/animus/statusline.py (and print the setting)
+  calibrate [--fit]            size of each limit in weighted tokens per period; --fit: per-token-type weights
+Snapshots: ~/.claude/animus/limit-snapshots.jsonl (append-only). Calibration rows, with the token mix
+since each window started, go to limit-calibration.jsonl next to it, so they outlive the transcripts.
 
 Config: ~/.claude/animus/limits.json (override with ANIMUS_LIMITS_FILE).
 Standard library only, Python 3.9+. No network.
@@ -34,12 +44,21 @@ from pathlib import Path
 CLAUDE_DIR = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude").expanduser()
 JOURNAL_GLOBAL = Path(os.environ.get("JOURNAL_GLOBAL_DIR") or Path.home() / "journal").expanduser()
 CFG = Path(os.environ.get("ANIMUS_LIMITS_FILE") or CLAUDE_DIR / "animus" / "limits.json").expanduser()
+SNAPS = Path(os.environ.get("ANIMUS_LIMIT_SNAPSHOTS") or CLAUDE_DIR / "animus" / "limit-snapshots.jsonl").expanduser()
+CALIB = SNAPS.with_name("limit-calibration.jsonl")
+WINDOW_LEN = {"5h": dt.timedelta(hours=5), "week": dt.timedelta(days=7)}
 ECO_FILE = Path(os.environ.get("CLAUDE_ECOSYSTEM_FILE") or CLAUDE_DIR / "ecosystem.json").expanduser()
 SCRIPT = Path(__file__).resolve()
 SELF = "animus-limits"
 WARN_AT = 0.8
+try:
+    PLUGIN_VERSION = json.loads((SCRIPT.parent.parent / ".claude-plugin" / "plugin.json")
+                                .read_text(encoding="utf-8")).get("version", "?")
+except (OSError, ValueError):
+    PLUGIN_VERSION = "?"
 
-# USD per 1M tokens (input, output) by model family. Edit to match current list prices.
+# List price per 1M tokens (input, output) by model family: only the RATIOS matter (output vs input,
+# one model vs another); everything is shown in weighted tokens. Edit if the ratios change.
 PRICES = {"opus": (5.0, 25.0), "fable": (5.0, 25.0), "sonnet": (3.0, 15.0), "haiku": (1.0, 5.0)}
 DEFAULT_PRICE = (3.0, 15.0)
 CACHE_WRITE_5M, CACHE_WRITE_1H, CACHE_READ = 1.25, 2.0, 0.1
@@ -84,8 +103,27 @@ def cost_of(model, u):
     return units / 1e6
 
 
-def money(x):
-    return f"${x:,.2f}" if x < 100 else f"${x:,.0f}"
+def token_mix(u):
+    """[input, cache write 5m, cache write 1h, cache read, output] of one response."""
+    cc = u.get("cache_creation") or {}
+    w1h, w5m = cc.get("ephemeral_1h_input_tokens"), cc.get("ephemeral_5m_input_tokens")
+    if w1h is None and w5m is None:
+        w5m, w1h = u.get("cache_creation_input_tokens") or 0, 0
+    return [u.get("input_tokens") or 0, w5m or 0, w1h or 0, u.get("cache_read_input_tokens") or 0,
+            u.get("output_tokens") or 0]
+
+
+def wt(cost):
+    """Internal cost (API list-price units) -> weighted tokens: 1 = one fresh Opus input token,
+    cache read 0.1, cache write 1.25 / 2, output 5; other models scaled by their price vs Opus."""
+    return cost * 1e6 / PRICES["opus"][0]
+
+
+def amount(cost):
+    """Human-readable weighted tokens, e.g. '12.3M wt'."""
+    n = wt(cost)
+    return (f"{n / 1e9:.2f}B" if n >= 1e9 else f"{n / 1e6:.1f}M" if n >= 1e6 else
+            f"{n / 1e3:.0f}K" if n >= 1e3 else f"{n:.0f}") + " wt"
 
 
 _root_cache = {}
@@ -208,7 +246,7 @@ def responses(since=None):
                             "model": msg.get("model") or "", "cost": cost_of(msg.get("model"), u),
                             "tok": sum((u.get(k) or 0) for k in ("input_tokens", "cache_creation_input_tokens",
                                                                  "cache_read_input_tokens", "output_tokens")),
-                            "out": u.get("output_tokens") or 0})
+                            "out": u.get("output_tokens") or 0, "mix": token_mix(u)})
     for r in out:
         r["cwd"] = r["cwd"] or cwd_of.get(r["session"], "")
     return out
@@ -297,28 +335,36 @@ def tokens(n):
 def cmd_report(a):
     rs = attribute(responses(window(a.days)))
     total = sum(r["cost"] for r in rs)
-    print(f"last {a.days} days: {money(total)} API-equivalent, {len(rs)} responses, "
-          f"{len({r['session'] for r in rs})} sessions, {tokens(sum(r['tok'] for r in rs))} tokens "
-          f"({tokens(sum(r['out'] for r in rs))} output; cache reads count fully here but cost 10%)")
+    week = week_limit()
+    head = (f"{total / week:.0%} of a weekly limit (limit ~{amount(week)}, calibrated)" if week
+            else f"{amount(total)}")
+    print(f"last {a.days} days: {head}, {len(rs)} responses, "
+          f"{len({r['session'] for r in rs})} sessions, {tokens(sum(r['tok'] for r in rs))} tokens raw "
+          f"({tokens(sum(r['out'] for r in rs))} output; raw counts cache reads fully, weighted counts them 0.1)")
     if not rs:
         return
     g = sorted(group(rs, a.by).items(), key=lambda kv: (kv[0] if a.by == "day" else -kv[1][0]))
     w = max(len(k) for k, _ in g[:a.top]) if a.by != "day" else 10
-    print(f"{a.by:<{w}}  {'cost':>9}  {'share':>5}  {'sessions':>8}  {'tokens':>7}  {'output':>7}")
+    wk = (lambda c: f"{c / week:>6.1%}  ") if week else (lambda c: "")
+    print(f"{a.by:<{w}}  {'  week  ' if week else ''}{'weighted':>11}  {'share':>5}  {'sessions':>8}  "
+          f"{'tokens':>7}  {'output':>7}")
     for k, (cost, n, sess, tok, out) in g[:a.top]:
-        print(f"{k:<{w}}  {money(cost):>9}  {cost / total:>5.0%}  {len(sess):>8}  {tokens(tok):>7}  {tokens(out):>7}")
+        print(f"{k:<{w}}  {wk(cost)}{amount(cost):>11}  {cost / total:>5.0%}  {len(sess):>8}  {tokens(tok):>7}  "
+              f"{tokens(out):>7}")
     if len(g) > a.top:
         rest = sum(v[0] for _, v in g[a.top:])
-        print(f"{f'(+{len(g) - a.top} more)':<{w}}  {money(rest):>9}  {rest / total:>5.0%}")
+        print(f"{f'(+{len(g) - a.top} more)':<{w}}  {wk(rest)}{amount(rest):>11}  {rest / total:>5.0%}")
 
 
 def parse_limit(s):
     s = s.strip()
     if s.endswith("%"):
         return {"share": float(s[:-1]) / 100}
-    if s.startswith("$"):
-        return {"usd": float(s[1:])}
-    raise SystemExit("limit must look like 30% (share of your total) or $40 (API-equivalent)")
+    m = re.fullmatch(r"(\d+(?:\.\d+)?)\s*([kKmMbB]?)", s)
+    if m:
+        n = float(m.group(1)) * {"": 1, "k": 1e3, "m": 1e6, "b": 1e9}[m.group(2).lower()]
+        return {"usd": n * PRICES["opus"][0] / 1e6}  # stored in internal cost units (old "$" limits keep working)
+    raise SystemExit("limit must look like 30% (share of your total) or 50M (weighted tokens)")
 
 
 def cmd_set(a):
@@ -328,7 +374,7 @@ def cmd_set(a):
     save_cfg(c)
     was = ""
     if old:  # one limit per key: a new one replaces the old
-        prev = f"{old['share']:.0%}" if "share" in old else money(old["usd"])
+        prev = f"{old['share']:.0%}" if "share" in old else amount(old["usd"])
         was = f" (replaced the previous limit {prev} per {old.get('days', 7)} days)"
     print(f"limit {a.key}: {a.limit} per {a.days} days{was}")
 
@@ -366,10 +412,10 @@ def cmd_check(a):
             mark = "OVER" if ratio >= 1 else ("near" if ratio >= warn else "ok")
             what = (f"{lim['share']:.0%} of all your spend; this key is {used / (cap / lim['share']):.0%} of it"
                     if "share" in lim and cap else (f"{lim['share']:.0%} of total" if "share" in lim
-                                                    else money(lim["usd"])))
+                                                    else amount(lim["usd"])))
             extra = ("; nothing attributed to it yet: spend reaches a task only via a journal entry with that "
                      "first tag, written during the session or <= 30 min after it") if used == 0 else ""
-            print(f"[limits] {mark}: {key} used {money(used)} of {money(cap)} ({ratio:.0%}; limit {what}, {days}d{extra})")
+            print(f"[limits] {mark}: {key} used {amount(used)} of {amount(cap)} ({ratio:.0%}; limit {what}, {days}d{extra})")
 
 
 def cmd_estimate(a):
@@ -393,11 +439,288 @@ def cmd_estimate(a):
     tot = sum(mix.values())
     week = sum(r["cost"] for r in rs if r["ts"] >= window(7)) or 1e-9
     print(f"{len(per)} past sessions of '{' '.join(a.terms)}' in {a.days} days")
-    print(f"per session: median {money(statistics.median(costs))}, max {money(costs[-1])}, "
+    print(f"per session: median {amount(statistics.median(costs))}, max {amount(costs[-1])}, "
           f"median {int(statistics.median(reqs))} responses")
     print("models: " + ", ".join(f"{m} {x / tot:.0%}" for m, x in sorted(mix.items(), key=lambda kv: -kv[1])))
     print(f"a median session = {statistics.median(costs) / week:.0%} of your last 7 days of spend")
     print("cheaper option: sonnet costs ~60% of opus per token; haiku ~20%.")
+
+
+
+# ---------- plan-limit calibration ----------
+
+def _utc(v):
+    """ISO string or epoch seconds -> aware UTC datetime (None if unreadable)."""
+    try:
+        if isinstance(v, (int, float)) and not isinstance(v, bool):
+            return dt.datetime.fromtimestamp(v, dt.timezone.utc)
+        d = parse_ts(str(v))
+        return d.astimezone(dt.timezone.utc) if d else None
+    except (ValueError, OSError, OverflowError):
+        return None
+
+
+def _iso(d):
+    return d.astimezone(dt.timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+
+
+def _read_jsonl(f):
+    out = []
+    try:
+        with open(f, encoding="utf-8") as fh:
+            for line in fh:
+                try:
+                    d = json.loads(line)
+                except ValueError:
+                    continue
+                if isinstance(d, dict):
+                    out.append(d)
+    except OSError:
+        pass
+    return out
+
+
+def _append_jsonl(f, rows):
+    f.parent.mkdir(parents=True, exist_ok=True)
+    with open(f, "a", encoding="utf-8", newline="\n") as fh:
+        for r in rows:
+            fh.write(json.dumps(r, ensure_ascii=False) + "\n")
+
+
+def add_snapshot(window, pct, resets_at, source, t=None, model=None, only_if_changed=False):
+    """Append one reading. With only_if_changed, skip it when the last reading of this window
+    (same reset time) had the same %. Returns True when written."""
+    r_at = _utc(resets_at)
+    if window not in WINDOW_LEN or r_at is None:
+        return False
+    try:
+        pct = round(float(pct), 2)
+    except (TypeError, ValueError):
+        return False
+    if not 0 <= pct <= 100:
+        return False
+    row = {"t": _iso(_utc(t) if t else dt.datetime.now(dt.timezone.utc)), "window": window, "pct": pct,
+           "resets_at": _iso(r_at), "source": source}
+    if model:
+        row["model"] = model
+    if only_if_changed:
+        state = SNAPS.with_name("limit-snapshots.last.json")
+        try:
+            last = json.loads(state.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            last = {}
+        key = f"{window}|{row['resets_at'][:16]}"
+        if last.get(window) == [key, pct]:
+            return False
+        last[window] = [key, pct]
+        state.parent.mkdir(parents=True, exist_ok=True)
+        state.write_text(json.dumps(last), encoding="utf-8")
+    _append_jsonl(SNAPS, [row])
+    return True
+
+
+def cmd_snapshot(a):
+    ok = add_snapshot(a.window, a.pct, a.resets_at, a.source)
+    if not ok:
+        sys.exit("[limits] snapshot not recorded: need --window 5h|week, --pct 0..100 and a valid --resets-at")
+    print(f"[limits] snapshot: {a.window} {a.pct}% (resets {a.resets_at}) -> {SNAPS}")
+
+
+def cmd_statusline(_):
+    """statusLine command. Never fails, prints one short line."""
+    try:
+        data = json.loads(sys.stdin.read() or "{}")
+    except Exception:
+        data = {}
+    parts = []
+    try:
+        rl = data.get("rate_limits") or {}
+        model = ((data.get("model") or {}).get("id")) if isinstance(data.get("model"), dict) else None
+        for key, win in (("five_hour", "5h"), ("seven_day", "week")):
+            w = rl.get(key) or {}
+            pct, r_at = w.get("used_percentage"), w.get("resets_at")
+            if pct is None or r_at is None:
+                continue
+            add_snapshot(win, pct, r_at, "statusline", model=model, only_if_changed=True)
+            parts.append(f"{win} {float(pct):.0f}%")
+        cw = data.get("context_window") or {}
+        if isinstance(cw, dict) and cw.get("used_percentage") is not None:
+            parts.append(f"ctx {float(cw['used_percentage']):.0f}%")
+    except Exception:
+        pass
+    print(" · ".join(parts) if parts else "animus")
+
+
+LAUNCHER = """#!/usr/bin/env python3
+# animus statusLine launcher: finds the current animus limits.py via ~/.claude/ecosystem.json, so the
+# setting survives plugin updates. Written by `limits.py install-statusline`.
+import json, os, runpy, shlex, sys
+from pathlib import Path
+home = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
+eco = Path(os.environ.get("CLAUDE_ECOSYSTEM_FILE") or home / "ecosystem.json")
+try:
+    cmd = json.loads(eco.read_text(encoding="utf-8"))["plugins"]["animus-limits"]["cmd"]
+    script = [p for p in shlex.split(cmd, posix=False)][-1].strip('"')
+    sys.argv = [script, "statusline"]
+    runpy.run_path(script, run_name="__main__")
+except SystemExit:
+    pass
+except Exception:
+    print("animus")
+"""
+
+
+def cmd_install_statusline(a):
+    eco_register()
+    f = CLAUDE_DIR / "animus" / "statusline.py"
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(LAUNCHER, encoding="utf-8", newline="\n")
+    setting = {"statusLine": {"type": "command", "command": f'"{Path(sys.executable).as_posix()}" "{f.as_posix()}"'}}
+    print(f"[limits] launcher written -> {f}")
+    print("[limits] add this to ~/.claude/settings.json (or check it is there):")
+    print(json.dumps(setting, indent=2))
+
+
+def _mix_since(resps, start, end):
+    """Token mix per model family over [start, end]: {family: [in, w5m, w1h, read, out]}, plus cost units."""
+    mix, cost = {}, 0.0
+    for r in resps:
+        if start <= r["ts"] <= end:
+            m = mix.setdefault(family(r["model"]), [0, 0, 0, 0, 0])
+            for i, v in enumerate(r["mix"]):
+                m[i] += v
+            cost += r["cost"]
+    return mix, cost
+
+
+def calibrate_new():
+    """Add a calibration row for every snapshot that has none yet (while its transcripts still exist)."""
+    snaps = _read_jsonl(SNAPS)
+    done = {(c.get("t"), c.get("window")) for c in _read_jsonl(CALIB)}
+    todo = [s for s in snaps if (s.get("t"), s.get("window")) not in done and s.get("window") in WINDOW_LEN]
+    if not todo:
+        return 0
+    starts = [_utc(s["resets_at"]) - WINDOW_LEN[s["window"]] for s in todo if _utc(s.get("resets_at"))]
+    if not starts:
+        return 0
+    resps = responses(min(starts))
+    rows = []
+    for s in todo:
+        t, r_at = _utc(s.get("t")), _utc(s.get("resets_at"))
+        if not t or not r_at:
+            continue
+        mix, cost = _mix_since(resps, r_at - WINDOW_LEN[s["window"]], t)
+        rows.append({"t": s["t"], "window": s["window"], "pct": s["pct"], "resets_at": s["resets_at"],
+                     "cost": round(cost, 4), "mix": mix, "version": PLUGIN_VERSION})
+    _append_jsonl(CALIB, rows)
+    return len(rows)
+
+
+def periods(window):
+    """One estimate per window instance (same reset time): the reading with the highest %, the most precise."""
+    best = {}
+    for c in _read_jsonl(CALIB):
+        if c.get("window") != window or not c.get("pct") or c["pct"] < 1 or not c.get("cost"):
+            continue
+        k = (c.get("resets_at") or "")[:13]  # resets_at can jitter by seconds
+        if k not in best or c["pct"] > best[k]["pct"]:
+            best[k] = c
+    return [best[k] for k in sorted(best)]
+
+
+def limit_size(c):
+    return 100.0 * c["cost"] / c["pct"]
+
+
+def week_limit():
+    """Weekly limit in internal cost units: median of the last 4 periods with >= 5% used, or None."""
+    try:
+        ps = [limit_size(c) for c in periods("week") if c["pct"] >= 5][-4:]
+    except Exception:
+        return None
+    return statistics.median(ps) if ps else None
+
+
+def _fit(rows):
+    """Ridge on increments: dpct ~ w . [in, write, read, out] in input-price-weighted units, weakly shrunk
+    toward the API ratios (1, 1.25, 0.1, 5). Fresh input is too rare in Claude Code to be identified,
+    so weights are expressed per fresh-input token implied by cache writes (w_write / 1.25).
+    Returns ([input, write, read, out] in those units, n) or (None, n)."""
+    rows = sorted(rows, key=lambda c: c["t"])
+    X, y = [], []
+    for a, b in zip(rows, rows[1:]):
+        if a["window"] != b["window"] or a["resets_at"][:13] != b["resets_at"][:13]:
+            continue
+        dp = b["pct"] - a["pct"]
+        if dp < 2:
+            continue
+
+        def feats(c):
+            f = [0.0, 0.0, 0.0, 0.0]
+            for fam, m in (c.get("mix") or {}).items():
+                pin = PRICES.get(fam, DEFAULT_PRICE)[0] / 1e6
+                f[0] += m[0] * pin
+                f[1] += (m[1] + m[2]) * pin
+                f[2] += m[3] * pin
+                f[3] += m[4] * pin
+            return f
+        fa, fb = feats(a), feats(b)
+        X.append([q - p for p, q in zip(fa, fb)])
+        y.append(dp)
+    if len(X) < 20:
+        return None, len(X)
+    prior = [1.0, CACHE_WRITE_5M, CACHE_READ, PRICES["opus"][1] / PRICES["opus"][0]]
+    s = sum(y) / max(sum(sum(p * x for p, x in zip(prior, r)) for r in X), 1e-12)
+    w0 = [s * p for p in prior]
+    A = [[sum(r[i] * r[j] for r in X) for j in range(4)] for i in range(4)]
+    lam = [1e-3 * max(A[i][i], 1e-12) + 1e-9 for i in range(4)]
+    A = [[A[i][j] + (lam[i] if i == j else 0) for j in range(4)] for i in range(4)]
+    bvec = [sum(r[i] * yy for r, yy in zip(X, y)) + lam[i] * w0[i] for i in range(4)]
+    for i in range(4):  # Gauss-Jordan
+        piv = max(range(i, 4), key=lambda k: abs(A[k][i]))
+        A[i], A[piv], bvec[i], bvec[piv] = A[piv], A[i], bvec[piv], bvec[i]
+        for k in range(4):
+            if k != i and A[i][i]:
+                f = A[k][i] / A[i][i]
+                A[k] = [x - f * z for x, z in zip(A[k], A[i])]
+                bvec[k] -= f * bvec[i]
+    w = [bvec[i] / A[i][i] for i in range(4)]
+    base = w[1] / CACHE_WRITE_5M
+    return ([x / base for x in w] if base > 0 else None), len(X)
+
+
+def cmd_calibrate(a):
+    n = calibrate_new()
+    snaps = _read_jsonl(SNAPS)
+    if not snaps:
+        print(f"[limits] no snapshots yet ({SNAPS}). They come from the statusLine (install-statusline) "
+              "or from `snapshot` with the numbers of the plan's usage card.")
+        return
+    print(f"{len(snaps)} snapshots, {n} newly calibrated. Limit size per period in weighted tokens "
+          "(one estimate per period, from its highest reading; raw = all tokens as counted):")
+    for win in ("week", "5h"):
+        ps = periods(win)
+        if not ps:
+            continue
+        print(f"{win:<5} {'period starts':<17} {'used':>6} {'spent':>11} {'limit':>11} {'limit raw':>10}  model mix")
+        for c in ps[-a.top:]:
+            start = _utc(c["resets_at"]) - WINDOW_LEN[win]
+            fams = sorted((c.get("mix") or {}).items(), key=lambda kv: -sum(kv[1]))
+            mix = ", ".join(f for f, _ in fams[:2]) or "-"
+            low = " (low %, rough)" if c["pct"] < 5 else ""
+            raw = sum(sum(m) for m in (c.get("mix") or {}).values()) * 100.0 / c["pct"]
+            print(f"{'':<5} {start.astimezone().strftime('%Y-%m-%d %H:%M'):<17} {c['pct']:>5.1f}% "
+                  f"{amount(c['cost']):>11} {amount(limit_size(c)):>11} {tokens(raw):>10}  {mix}{low}")
+    print("Caveats: % in the usage card also counts claude.ai chat, which transcripts don't see, so the real "
+          "limit is at least this; weights are API price ratios until --fit has enough data.")
+    if a.fit:
+        ratios, k = _fit(_read_jsonl(CALIB))
+        if ratios is None:
+            print(f"[limits] --fit: {k} usable increments (>= 2% each, within one period); need 20.")
+        else:
+            print(f"[limits] fitted weights per fresh input token, scaled so a cache write is 1.25 ({k} increments; "
+                  f"API ratios in brackets): cache read {ratios[2]:.3f} [0.1], output {ratios[3]:.2f} [5], "
+                  f"uncached input {ratios[0]:.2f} [1] (rough: little data)")
 
 
 def cmd_where(_):
@@ -412,6 +735,19 @@ def main(argv=None):
     p.add_argument("--by", choices=("task", "project", "day", "model"), default="task")
     p.add_argument("--top", type=int, default=12)
     p.set_defaults(fn=cmd_report)
+    p = sub.add_parser("snapshot")
+    p.add_argument("--window", required=True, choices=tuple(WINDOW_LEN))
+    p.add_argument("--pct", required=True, type=float)
+    p.add_argument("--resets-at", required=True)
+    p.add_argument("--source", default="manual")
+    p.set_defaults(fn=cmd_snapshot)
+    sub.add_parser("statusline").set_defaults(fn=cmd_statusline)
+    p = sub.add_parser("install-statusline")
+    p.set_defaults(fn=cmd_install_statusline)
+    p = sub.add_parser("calibrate")
+    p.add_argument("--fit", action="store_true")
+    p.add_argument("--top", type=int, default=12)
+    p.set_defaults(fn=cmd_calibrate)
     p = sub.add_parser("set")
     p.add_argument("key")
     p.add_argument("limit")

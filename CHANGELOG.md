@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.0 — 2026-12-11
+- limits: no more dollars. Spend is shown in weighted tokens (`wt`: 1 = one fresh Opus input token; cache read 0.1, cache write 1.25, output 5; other models by price ratio) and, once calibrated, in % of the weekly plan limit. Fixed limits are set in weighted tokens (`set ui 50M`); old `$` limits keep working.
+- limits: plan-limit calibration. `snapshot` records a reading of the usage card, `statusline` records one whenever the % changes (via a stable launcher from `install-statusline`), `calibrate` stores the token mix since each window began and shows the size of the 5-hour and weekly limits per period, kept as an append-only history so changes to the limits show up. `calibrate --fit` estimates per-token-type weights (ridge regression on increments) once 20 increments exist.
+- tests: limits tests isolate the snapshot files; brief test no longer reads the repo's own journal.
+
 ## 1.0.2 — 2026-12-11
 - relay: the context-fill offer now uses Claude Code's `autoCompactWindow` setting (user settings, then project; a per-model object is read for the session's model; "auto" is ignored) instead of assuming 200k. `RELAY_CONTEXT_WINDOW` still overrides; with neither, behaviour is unchanged (200k, 1M past 200k). The offer text names the source of the window.
 
