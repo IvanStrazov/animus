@@ -95,7 +95,7 @@ Commands: `report [--days 7] [--by task|project|day|model]`, `set invest-bot 30%
 
 - **Old session**: Claude writes a short handoff (≤ 120 lines): goal, where we are, decisions, **the approvals you gave and their scope**, open questions, the exact next step, key files, gotchas, what not to redo.
 - **New session** sees `[relay] handoff waiting: "…"`, takes it, tells you in 2–3 lines what it understood, and continues once you agree.
-- **Context filling up?** Past 50% (and again 80%) Claude asks once, with buttons, whether to save and continue fresh. On yes it saves and clears the session itself where the host allows it (Claude desktop app; in the terminal you type `/clear`); the handoff then loads by itself. `RELAY_OFFER_AT` (default `50,80`, `0` = off), `RELAY_CONTEXT_WINDOW`.
+- **Context filling up?** Past 50% (and again 80%) Claude asks once, with buttons, whether to save and continue fresh. On yes it saves and clears the session itself where the host allows it (Claude desktop app; in the terminal you type `/clear`); the handoff then loads by itself. `RELAY_OFFER_AT` (default `50,80`, `0` = off). The window is `RELAY_CONTEXT_WINDOW` if set, else Claude Code's `autoCompactWindow` setting (user, then project settings), else 200k (1M once a session goes past 200k).
 - **Safe to close?** "We're done" runs `relay.py check`: uncommitted, untracked, unpushed or stashed work in every repo below, and files in a temporary session folder that would vanish with it.
 
 Handoffs live in `<project>/.journal/relay/` (or `~/journal/relay/`), git-ignored. Commands: `gather`, `save --title T`, `take [FILE]`, `show`, `drop`, `list`, `check [PATH]`.

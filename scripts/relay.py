@@ -19,7 +19,9 @@ Commands:
   stop                     Stop hook: past 50% / 80% of the context, ask Claude to offer a handoff (buttons)
 
 RELAY_OFFER_AT (default "50,80", "0" = off) sets the offer thresholds in % of the context window;
-RELAY_CONTEXT_WINDOW overrides the window size (default 200k, 1M once a session goes past 200k).
+The context window is RELAY_CONTEXT_WINDOW if set; else Claude Code's autoCompactWindow (settings cascade:
+~/.claude/settings.json, settings.local.json, then <project>/.claude/ ones; later wins); else 200k, 1M once
+a session goes past 200k.
 
 Standard library only, Python 3.9+. No network.
 """
@@ -460,8 +462,10 @@ OFFER_STATE = Path(os.environ.get("RELAY_STATE_FILE") or CLAUDE_DIR / "animus-re
 
 
 def context_used(transcript):
-    """(tokens in the context at the last main-chain reply, largest seen) from a session transcript (JSONL)."""
+    """(tokens in the context at the last main-chain reply, largest seen, model of the last reply)
+    from a session transcript (JSONL)."""
     last = peak = 0
+    model = ""
     with open(transcript, encoding="utf-8", errors="replace") as f:
         for line in f:
             if '"usage"' not in line:
@@ -472,23 +476,65 @@ def context_used(transcript):
                 continue
             if rec.get("isSidechain"):
                 continue
-            u = (rec.get("message") or {}).get("usage")
+            msg = rec.get("message") or {}
+            u = msg.get("usage")
             if not isinstance(u, dict):
                 continue
             n = sum(int(u.get(k) or 0) for k in
                     ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"))
             if n:
                 last, peak = n, max(peak, n)
-    return last, peak
+                model = msg.get("model") or model
+    return last, peak, model
 
 
-def context_window(peak):
-    """RELAY_CONTEXT_WINDOW if set; else 200k, or 1M once the session has gone past 200k."""
+def _compact_window(value, model):
+    """A valid autoCompactWindow (int 100000..1000000) from a settings value, or None.
+    Accepts a plain int, or an object keyed by model ({model: int} or {model: {"autoCompactWindow": int}});
+    "auto" and anything else -> None."""
+    if isinstance(value, dict):
+        value = value.get(model) if model else None
+        if isinstance(value, dict):
+            value = value.get("autoCompactWindow")
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    return int(value) if 100_000 <= value <= 1_000_000 else None
+
+
+def settings_window(cwd, model):
+    """autoCompactWindow from the Claude Code settings cascade (later wins), or None."""
+    files = [CLAUDE_DIR / "settings.json", CLAUDE_DIR / "settings.local.json"]
+    if cwd:
+        files += [Path(cwd) / ".claude" / "settings.json", Path(cwd) / ".claude" / "settings.local.json"]
+    found = None
+    for f in files:
+        try:
+            s = json.loads(f.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if isinstance(s, dict) and "autoCompactWindow" in s:
+            w = _compact_window(s["autoCompactWindow"], model)
+            if w:
+                found = w
+    return found
+
+
+def context_window(peak, cwd=None, model=""):
+    """(window, source): RELAY_CONTEXT_WINDOW if set; else autoCompactWindow from Claude Code settings;
+    else 200k, or 1M once the session has gone past 200k."""
     try:
         w = int(os.environ.get("RELAY_CONTEXT_WINDOW") or 0)
     except ValueError:
         w = 0
-    return w if w > 0 else (1_000_000 if peak > 200_000 else 200_000)
+    if w > 0:
+        return w, "RELAY_CONTEXT_WINDOW"
+    try:
+        w = settings_window(cwd, model)
+    except Exception:
+        w = None
+    if w:
+        return w, "autoCompactWindow"
+    return (1_000_000 if peak > 200_000 else 200_000), "default"
 
 
 def _load_offers():
@@ -513,8 +559,8 @@ def cmd_stop(_):
         sid, tr = data.get("session_id") or "", data.get("transcript_path")
         if data.get("stop_hook_active") or not tr or not OFFER_AT or OFFER_AT[0] <= 0:
             return
-        used, peak = context_used(tr)
-        window = context_window(peak)
+        used, peak, model = context_used(tr)
+        window, source = context_window(peak, data.get("cwd") or os.getcwd(), model)
         pct = 100.0 * used / window
         offers = _load_offers()
         done = float((offers.get(sid) or {}).get("at", 0))
@@ -532,7 +578,7 @@ def cmd_stop(_):
         return  # an offer must never break a turn
     later = [x for x in OFFER_AT if x > due]
     again = f"don't ask again before {later[0]:g}%" if later else "don't ask again in this session"
-    reason = (f"[relay] The context is {pct:.0f}% full (~{used // 1000}k of {window // 1000}k tokens). "
+    reason = (f"[relay] The context is {pct:.0f}% full (~{used // 1000}k of {window // 1000}k tokens, {source}). "
               "Offer the user a handoff now, with buttons: ask ONE question in the user's language — "
               "save the context and continue in a fresh session? — via your question/buttons tool "
               "(AskUserQuestion, or the app's next-step box if this host has one), with two options: "

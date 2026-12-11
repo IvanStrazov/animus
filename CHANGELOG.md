@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.2 — 2026-12-11
+- relay: the context-fill offer now uses Claude Code's `autoCompactWindow` setting (user settings, then project; a per-model object is read for the session's model; "auto" is ignored) instead of assuming 200k. `RELAY_CONTEXT_WINDOW` still overrides; with neither, behaviour is unchanged (200k, 1M past 200k). The offer text names the source of the window.
+
 ## 1.0.1 — 2026-12-09
 - relay: on a normal start or resume with a handoff waiting, a bare go-ahead («го», «продолжай», "go") as the first message now means "take the newest handoff and do its Next step", with no extra confirmation round. Nothing is taken automatically, so parallel sessions don't grab each other's handoffs.
 

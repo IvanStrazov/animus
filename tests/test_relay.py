@@ -30,7 +30,9 @@ class RelayTest(unittest.TestCase):
         self.proj = self.tmp / "proj"
         self.proj.mkdir()
         self.env = dict(os.environ, JOURNAL_GLOBAL_DIR=str(self.tmp / "journal"),
-                        CLAUDE_ECOSYSTEM_FILE=str(self.tmp / "eco.json"), PYTHONIOENCODING="utf-8")
+                        CLAUDE_ECOSYSTEM_FILE=str(self.tmp / "eco.json"), PYTHONIOENCODING="utf-8",
+                        CLAUDE_CONFIG_DIR=str(self.tmp / "claude"))
+        self.env.pop("RELAY_CONTEXT_WINDOW", None)
 
     def tearDown(self):
         shutil.rmtree(self.tmp, ignore_errors=True)
@@ -247,6 +249,36 @@ class RelayTest(unittest.TestCase):
         self.assertFalse(any("fresh" in f.name for f in d.glob("*.md")))
         self.assertTrue(any("fresh" in f.name for f in (d / "taken").glob("*.md")))
         self.assertNotIn("Continuing", self.run_r("context", stdin=clear).stdout)  # once only
+
+    def test_stop_window_from_settings(self):
+        self.env["RELAY_STATE_FILE"] = str(self.tmp / "offers.json")
+        user = self.tmp / "claude"
+        user.mkdir()
+        (self.proj / ".claude").mkdir()
+
+        def put(f, v):
+            f.write_text(json.dumps({"autoCompactWindow": v}) if not isinstance(v, str) or v == "auto"
+                         else v, encoding="utf-8")
+        put(user / "settings.json", 400_000)
+        payload = {"cwd": str(self.proj)}
+        self.assertIsNone(self.stop(self.transcript(121_000), sid="a", **payload))   # 30% of 400k: quiet
+        out = self.stop(self.transcript(200_000), sid="a", **payload)                 # 50%: offer
+        self.assertIn("50% full (~200k of 400k tokens, autoCompactWindow)", out["reason"])
+        put(self.proj / ".claude" / "settings.local.json", 250_000)                   # project wins
+        self.assertIn("of 250k", self.stop(self.transcript(200_000), sid="b", **payload)["reason"])
+        put(self.proj / ".claude" / "settings.local.json", {"m": {"autoCompactWindow": 500_000}})
+        self.assertIn("of 500k", self.stop(self.transcript(300_000), sid="c", **payload)["reason"])
+        put(self.proj / ".claude" / "settings.local.json", {"other-model": 100_000})  # no entry: user's 400k
+        self.assertIn("of 400k", self.stop(self.transcript(200_000), sid="d", **payload)["reason"])
+        put(self.proj / ".claude" / "settings.local.json", "auto")                    # ignored
+        put(user / "settings.local.json", "{broken json")                             # ignored
+        put(self.proj / ".claude" / "settings.json", 50_000)                          # out of range: ignored
+        self.assertIn("of 400k", self.stop(self.transcript(200_000), sid="e", **payload)["reason"])
+        self.env["RELAY_CONTEXT_WINDOW"] = "100000"                                   # env beats settings
+        self.assertIn("RELAY_CONTEXT_WINDOW", self.stop(self.transcript(60_000), sid="f", **payload)["reason"])
+        del self.env["RELAY_CONTEXT_WINDOW"]
+        (user / "settings.json").unlink()                                             # nothing: default 200k
+        self.assertIn("of 200k tokens, default", self.stop(self.transcript(110_000), sid="g", **payload)["reason"])
 
     def test_context_without_handoff_is_silent(self):
         self.assertEqual(self.ctx().strip(), "")

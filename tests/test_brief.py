@@ -43,7 +43,7 @@ class BriefTest(unittest.TestCase):
             (jdir / "STATE.md").write_text(state, encoding="utf-8")
 
     def run_b(self, *args):
-        r = subprocess.run([sys.executable, str(SCRIPT), *args], env=self.env, capture_output=True,
+        r = subprocess.run([sys.executable, str(SCRIPT), *args], env=self.env, capture_output=True, cwd=str(self.tmp),
                            text=True, encoding="utf-8")
         self.assertEqual(r.returncode, 0, r.stderr)
         return r.stdout
