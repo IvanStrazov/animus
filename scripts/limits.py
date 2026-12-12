@@ -580,7 +580,8 @@ def cmd_install_statusline(a):
     eco_register()
     f = CLAUDE_DIR / "animus" / "statusline.py"
     f.parent.mkdir(parents=True, exist_ok=True)
-    f.write_text(LAUNCHER, encoding="utf-8", newline="\n")
+    with open(f, "w", encoding="utf-8", newline="\n") as fh:  # Path.write_text(newline=) needs 3.10
+        fh.write(LAUNCHER)
     setting = {"statusLine": {"type": "command", "command": f'"{Path(sys.executable).as_posix()}" "{f.as_posix()}"'}}
     print(f"[limits] launcher written -> {f}")
     print("[limits] add this to ~/.claude/settings.json (or check it is there):")

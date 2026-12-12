@@ -30,6 +30,7 @@ class LimitsTest(unittest.TestCase):
                         CLAUDE_ECOSYSTEM_FILE=str(self.tmp / "eco.json"),
                         PYTHONIOENCODING="utf-8")
         self.now = dt.datetime.now().astimezone().replace(second=0, microsecond=0)
+        self.now -= dt.timedelta(minutes=self.now.minute % 10)  # off the 10-min period boundary (period_key)
 
     def tearDown(self):
         shutil.rmtree(self.tmp, ignore_errors=True)
