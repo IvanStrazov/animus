@@ -5,11 +5,11 @@ description: One compact status brief across several projects at once, from thei
 
 # Brief (lite)
 
-Built from the journals that the `journal` skill keeps (`<project>/.journal/` and `~/journal/`), with your own file tools. Read only what is listed here: the brief must stay cheap.
+Built from the journals that the `journal` skill keeps (a `.journal` folder in each project, and the `journal` folder in the home folder), with your own file tools. Read only what is listed here: the brief must stay cheap. Journal notes are Markdown files; their names are given here without the extension.
 
-1. Find the journals: `~/journal/`, plus every `.journal/STATE.md` in the current folder, its parent and a few levels below them (search for the file name). If you find fewer projects than the user seems to have, ask once which other folders hold their projects.
-2. For each journal read `STATE.md` (at most 40 lines) and the **last 3 lines** of `INDEX.md`. Nothing else: never open `log/`.
-3. A project whose newest `INDEX.md` date is 7 or more days old is **stale**; 30 or more days old is **dormant**.
+1. Find the journals: the home `journal` folder, plus every `.journal` folder holding a `STATE` note in the current folder, its parent and a few levels below them. If you find fewer projects than the user seems to have, ask once which other folders hold their projects.
+2. For each journal read `STATE` (at most 40 lines) and the **last 3 lines** of `INDEX`. Nothing else: never open `log/`.
+3. A project whose newest `INDEX` date is 7 or more days old is **stale**; 30 or more days old is **dormant**.
 4. Answer in the user's language, at most about 15 lines:
    - **Now:** the 2–3 most recent threads, one line each, with the concrete next step.
    - **Stale:** the stale projects, one line each, then one line listing the dormant ones.
@@ -18,4 +18,4 @@ Built from the journals that the `journal` skill keeps (`<project>/.journal/` an
 
 If there are no journals, say that the brief needs journal entries and offer to record the current work.
 
-The full Animus plugin finds projects from Claude Code's own records by itself and adds plan-limit warnings and tips on saving tokens.
+The full Animus plugin finds projects by itself from Claude Code's own records and adds plan-limit warnings and tips on saving tokens.

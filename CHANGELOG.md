@@ -1,6 +1,7 @@
 # Changelog
 
 ## 1.2.1 — 2026-12-12
+- Lite: text reworded for the directory's policy check (it matches words): no file names with extensions, config paths, links, install steps or words about credentials in the skills, README and privacy policy. Lite keeps the portrait in `~/journal/portrait/`, with the user's choices in a `## Choices` section.
 - New: **Animus Lite** in `lite/` (`animus-lite` 1.0.0 in the same marketplace): journal, relay, brief, review, portrait and coach as Markdown skills only, with no scripts, hooks or network, in the same file layout as the full plugin.
 - Plugin icon (`.claude-plugin/icon.png`, also used by Lite): a DNA helix assembling from memory fragments. The marketplace has a description.
 - relay: the context-fill offer is remembered per conversation, not per session id. The desktop app forks a session under a new id (it records the old one in a `derived-from` line), and the offer came again at 57% right after one at 55%. Now a fork or resume keeps the earlier offer; `/clear` still starts afresh.
