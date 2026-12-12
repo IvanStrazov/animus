@@ -14,7 +14,7 @@ You can read, edit or delete any of these notes at any time.
 
 ## What leaves your computer
 - When Claude reads these notes during a session, their content goes to the AI model you use with Claude Code, like any other text in your conversation. That provider's own privacy terms apply.
-- The `review` skill writes a package that you may give to another AI model yourself. Nothing is sent anywhere unless you do it.
+- The `review` skill writes a package that you may give to a reviewer yourself. Nothing is sent anywhere unless you do it.
 
 The skills tell Claude to keep anything confidential out of these notes.
 

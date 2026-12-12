@@ -7,7 +7,7 @@
 | journal | A project journal on a budget: what was done, decided, next | `/journal`, "write this to the journal" |
 | relay | Hand work over to a fresh session without losing the thread | `/relay`, "hand this over to a new session" |
 | brief | One status brief across your projects | `/brief`, "what was I doing" |
-| review | Prepare work for a second opinion from another model, triage the answer | `/review`, "prepare this for review" |
+| review | Prepare work for a second opinion from an outside reviewer, triage the answer | `/review`, "prepare this for review" |
 | portrait | A compact portrait of you, from sources you allow | `/portrait`, "what do you know about me" |
 | coach | Tips on spending less of your limit and wording prompts better | `/coach`, "what am I doing wrong" |
 
