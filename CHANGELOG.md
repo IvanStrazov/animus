@@ -2,7 +2,8 @@
 
 ## 1.2.1 — 2026-12-12
 - New: **Animus Lite** in `lite/` (`animus-lite` 1.0.0 in the same marketplace): journal, relay, brief, review, portrait and coach as Markdown skills only, with no scripts, hooks or network, in the same file layout as the full plugin.
-- Plugin icon (`.claude-plugin/icon.png`, also used by Lite); the marketplace has a description.
+- Plugin icon (`.claude-plugin/icon.png`, also used by Lite): a DNA helix assembling from memory fragments. The marketplace has a description.
+- relay: the context-fill offer is remembered per conversation, not per session id. The desktop app forks a session under a new id (it records the old one in a `derived-from` line), and the offer came again at 57% right after one at 55%. Now a fork or resume keeps the earlier offer; `/clear` still starts afresh.
 
 ## 1.2.0 — 2026-12-11
 - New skill `coach`: tips on spending less of the plan limit and wording prompts better, from your own transcripts, every tip with a number (weighted tokens, % of the week once calibrated). `coach.py scan` counts turns past 50% of the context, breaks longer than the cache life (5 min or 1 h, read from the transcript), huge tool outputs with their re-reads, files read 3+ times, Opus in subagents, and prompts followed by a correction, an interruption or a rejected tool call (with the round's cost). Claude writes the advice; the script only counts.

@@ -523,6 +523,35 @@ OFFER_AT = _float_list(os.environ.get("RELAY_OFFER_AT", "50,80"), [50.0, 80.0]) 
 OFFER_STATE = Path(os.environ.get("RELAY_STATE_FILE") or CLAUDE_DIR / "animus-relay-offers.json").expanduser()
 
 
+def conversation_keys(transcript, sid):
+    """Keys under which this conversation's offers are remembered. A desktop-app fork or resume gets a new
+    session id but carries the same conversation (same first message, and a `derived-from` record naming
+    the old id "via fork"), so an offer made before it still counts. A /clear starts a new conversation."""
+    keys, root = [sid] if sid else [], None
+    try:
+        with open(transcript, encoding="utf-8", errors="replace") as f:
+            for n, line in enumerate(f):
+                if n > 400 and root:
+                    break
+                if '"derived-from"' not in line and '"uuid"' not in line:
+                    continue
+                try:
+                    rec = json.loads(line)
+                except ValueError:
+                    continue
+                if rec.get("type") == "derived-from":
+                    keys += [x.get("id") for x in rec.get("sessions") or []
+                             if isinstance(x, dict) and x.get("id") and x.get("via") != "clear"]
+                elif not root and rec.get("type") in ("user", "assistant") and rec.get("uuid") \
+                        and not rec.get("isSidechain"):
+                    root = "root:" + rec["uuid"]
+    except OSError:
+        pass
+    if root:
+        keys.append(root)
+    return list(dict.fromkeys(k for k in keys if k))
+
+
 def context_used(transcript):
     """(tokens in the context at the last main-chain reply, largest seen, model of the last reply)
     from a session transcript (JSONL)."""
@@ -625,16 +654,20 @@ def cmd_stop(_):
         window, source = context_window(peak, data.get("cwd") or os.getcwd(), model)
         pct = 100.0 * used / window
         offers = _load_offers()
-        done = float((offers.get(sid) or {}).get("at", 0))
+        keys = conversation_keys(tr, sid)
+        done = max((float((offers.get(k) or {}).get("at", 0)) for k in keys), default=0.0)
         if pct < OFFER_AT[0]:
             if done:  # compacted or cleared: offer again next time it fills up
-                offers.pop(sid, None)
+                for k in keys:
+                    offers.pop(k, None)
                 _save_offers(offers)
             return
         due = max(x for x in OFFER_AT if x <= pct)
         if due <= done:
             return
-        offers[sid] = {"at": due, "t": dt.datetime.now().timestamp()}
+        now = dt.datetime.now().timestamp()
+        for k in keys:
+            offers[k] = {"at": due, "t": now}
         _save_offers(offers)
     except Exception:
         return  # an offer must never break a turn

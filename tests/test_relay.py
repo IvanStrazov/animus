@@ -207,6 +207,29 @@ class RelayTest(unittest.TestCase):
         self.assertIsNone(self.stop(self.transcript(40_000)))                    # compacted: reset
         self.assertIsNotNone(self.stop(self.transcript(105_000)))
 
+    def test_stop_fork_keeps_the_offer_clear_resets_it(self):
+        self.env["RELAY_STATE_FILE"] = str(self.tmp / "offers.json")
+
+        def tr(name, first_uuid, derived=None, tokens=110_000):
+            t = self.tmp / f"{name}.jsonl"
+            lines = []
+            if derived:
+                lines.append(json.dumps({"type": "derived-from", "sessionId": name, "sessions": derived}))
+            lines.append(json.dumps({"type": "user", "uuid": first_uuid, "message": {"content": "hi"}}))
+            lines.append(json.dumps({"type": "assistant", "uuid": first_uuid + "-a", "message": {
+                "model": "m", "usage": {"input_tokens": 2, "cache_read_input_tokens": tokens - 2}}}))
+            t.write_text("\n".join(lines) + "\n", encoding="utf-8")
+            return t
+        self.assertIsNotNone(self.stop(tr("a", "u1"), sid="a"))                    # 55%: offered
+        # the app forks the session: new id, same conversation -> no second offer at 57%
+        fork = tr("b", "u1", [{"id": "a", "via": "fork"}], tokens=114_000)
+        self.assertIsNone(self.stop(fork, sid="b"))
+        self.assertIsNone(self.stop(tr("c", "u1", tokens=114_000), sid="c"))       # same first message, no record
+        # after /clear the conversation is new: offer again
+        cleared = tr("d", "u9", [{"id": "b", "via": "clear"}], tokens=114_000)
+        self.assertIsNotNone(self.stop(cleared, sid="d"))
+        self.assertIsNotNone(self.stop(tr("e", "u1", [{"id": "a", "via": "fork"}], tokens=170_000), sid="e"))  # 85%
+
     def test_stop_window_loop_guard_and_off(self):
         self.env["RELAY_STATE_FILE"] = str(self.tmp / "offers.json")
         self.assertIsNone(self.stop(self.transcript(300_000)))                   # 1M window: 30%
