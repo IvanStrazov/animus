@@ -1,7 +1,7 @@
 # Animus
 
 [![tests](https://github.com/IvanStrazov/animus/actions/workflows/test.yml/badge.svg)](https://github.com/IvanStrazov/animus/actions/workflows/test.yml)
-[![version](https://img.shields.io/badge/version-1.2.0-blue)](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-1.2.1-blue)](CHANGELOG.md)
 [![license: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 ![dependencies: none](https://img.shields.io/badge/dependencies-none-brightgreen)
 ![python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue)
@@ -19,6 +19,8 @@
 | [review](#review) | Send work to another model for review, triage the answer | `/review`, "give this to another model to check" |
 
 Every skill is one stdlib Python script plus plain Markdown: no database, no vector store, no background process, no network, no extra model calls. Everything stays on your machine. Russian trigger phrases work too («что по проектам», «запиши в журнал», «передай в новую сессию»…).
+
+**Animus Lite** ([`lite/`](lite/)): the same journal, relay, brief, review, portrait and coach as Markdown skills only, with no scripts, hooks or network, for places that accept nothing else. Budgets are then kept by Claude instead of code, and `limits` is not included. Same files, so you can switch either way; install one of the two.
 
 The name nods to the memory machine from Assassin's Creed and to the Latin *animus*, "mind". Not affiliated with Ubisoft.
 

@@ -9,7 +9,14 @@
       "name": "animus",
       "source": "./",
       "description": "Journal, portrait, brief, limits, relay and review for Claude Code: local, token-frugal memory of you and your work.",
-      "version": "1.2.0"
+      "version": "1.2.1"
+    },
+    {
+      "name": "animus-lite",
+      "source": "./lite",
+      "description": "Animus in plain Markdown: journal, relay, brief, review, portrait and coach as skills only — no scripts, no hooks, no network.",
+      "version": "1.0.0"
     }
-  ]
+  ],
+  "description": "Animus: local, token-frugal memory of you and your work for Claude Code — the full plugin with scripts and hooks, and a skills-only lite version."
 }

@@ -1,0 +1,14 @@
+{
+  "name": "animus-lite",
+  "version": "1.0.0",
+  "description": "Memory of you and your work for Claude Code, in plain Markdown: a project journal on a token budget, session handoffs, a status brief across projects, reviews by another model, a portrait of you, and tips on spending less of your limit. Skills only: no scripts, no hooks, no network.",
+  "author": {
+    "name": "Ivan Strazov",
+    "url": "https://github.com/IvanStrazov"
+  },
+  "homepage": "https://github.com/IvanStrazov/animus/tree/main/lite",
+  "repository": "https://github.com/IvanStrazov/animus",
+  "license": "MIT",
+  "icon": ".claude-plugin/icon.png",
+  "keywords": ["journal", "memory", "handoff", "brief", "review", "portrait", "prompts", "tokens"]
+}
