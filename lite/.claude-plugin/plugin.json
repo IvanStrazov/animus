@@ -8,7 +8,20 @@
   },
   "homepage": "https://github.com/IvanStrazov/animus/tree/main/lite",
   "repository": "https://github.com/IvanStrazov/animus",
+  "documentationUrl": "https://github.com/IvanStrazov/animus/blob/main/lite/README.md",
+  "supportUrl": "https://github.com/IvanStrazov/animus/issues",
+  "privacyPolicyUrl": "https://github.com/IvanStrazov/animus/blob/main/lite/PRIVACY.md",
+  "termsOfServiceUrl": "https://github.com/IvanStrazov/animus/blob/main/lite/LICENSE",
   "license": "MIT",
   "icon": ".claude-plugin/icon.png",
-  "keywords": ["journal", "memory", "handoff", "brief", "review", "portrait", "prompts", "tokens"]
+  "keywords": [
+    "journal",
+    "memory",
+    "handoff",
+    "brief",
+    "review",
+    "portrait",
+    "prompts",
+    "tokens"
+  ]
 }

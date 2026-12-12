@@ -13,6 +13,15 @@
 
 Russian trigger phrases work too («запиши в журнал», «передай в новую сессию», «что по проектам»…).
 
+## Install
+In Claude Code:
+
+```
+/plugin install animus-lite --marketplace IvanStrazov/animus
+```
+
+On versions before 2.1.275, add the marketplace first with `/plugin marketplace add IvanStrazov/animus`, then run `/plugin install animus-lite@animus`.
+
 ## Where things live
 - `<project>/.journal/`: `STATE.md` (a snapshot, at most 40 lines), `INDEX.md` (one line per entry), `log/YYYY-MM.md` (entries), `relay/` (handoffs), `review/` (review packages). It has its own `.gitignore`, so it is never committed.
 - `~/journal/` for work outside any project.
@@ -22,6 +31,9 @@ Everything stays on your machine. The skills tell Claude to keep secrets out of 
 
 ## Lite vs full
 Lite is instructions only, so Claude keeps the budgets itself and acts when you ask. The full [Animus](https://github.com/IvanStrazov/animus) plugin adds small local scripts and hooks: budgets enforced in code, the journal loaded at session start, a handoff offered when the context fills up and loaded after `/clear`, token spend per task with plan-limit calibration (`limits`), and coach tips counted from a week of your sessions. The files are the same, so you can switch either way. Install one of the two, not both.
+
+## Privacy and support
+Nothing is collected or sent anywhere by the plugin: see [PRIVACY.md](PRIVACY.md). Questions and bugs: [GitHub issues](https://github.com/IvanStrazov/animus/issues).
 
 ## License
 MIT

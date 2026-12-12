@@ -8,7 +8,22 @@
   },
   "homepage": "https://github.com/IvanStrazov/animus",
   "repository": "https://github.com/IvanStrazov/animus",
+  "documentationUrl": "https://github.com/IvanStrazov/animus#readme",
+  "supportUrl": "https://github.com/IvanStrazov/animus/issues",
   "license": "MIT",
   "icon": ".claude-plugin/icon.png",
-  "keywords": ["journal", "memory", "portrait", "brief", "tokens", "limits", "coach", "prompts", "handoff", "relay", "review", "animus"]
+  "keywords": [
+    "journal",
+    "memory",
+    "portrait",
+    "brief",
+    "tokens",
+    "limits",
+    "coach",
+    "prompts",
+    "handoff",
+    "relay",
+    "review",
+    "animus"
+  ]
 }
