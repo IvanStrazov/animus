@@ -1,6 +1,6 @@
 ---
 name: journal
-description: Minimal project journal with a hard token budget — record what a session did and the project's current state, keep small helper scripts/data with the project, and look up past work on one task by its tag. Use proactively, without being asked — right after a milestone (commit, push, release, a verified fix, a decision) and at wrap-up of substantive work — and on /journal, "write this to the journal", "what did we do on X", or in Russian — «запиши в журнал», «занеси в журнал», «что мы делали по X», «когда мы это чинили». For an overview across all projects, use brief instead.
+description: Minimal project journal with a hard token budget — record what a session did and the project's current state, keep small helper scripts/data with the project, and look up past work on one task by its tag. Use proactively, without being asked — right after a milestone (commit, push, release, a verified fix, a decision) and at wrap-up of substantive work — and on /journal, "write this to the journal", "what did we do on X", or in Russian — «запиши в журнал», «занеси в журнал», «что мы делали по X», «когда мы это чинили», «где я уже это делал». For an overview across all projects, use brief instead.
 ---
 
 # Journal
@@ -14,7 +14,7 @@ There is no delete: entries are history. Never rm anything inside a journal fold
 
 ## Starting work
 The SessionStart hook already injected STATE.md + the last 5 index lines. Don't re-read them.
-To recall a task: `J find <tag or word> [more words]` → the 3 newest matching entries, printed exactly as stored (`--n N`, `--all`). If the user doubts it, say that this is the stored text — don't open the log to "double-check". `J tags` lists tags cheaply. Use `--all` only when asked.
+To recall a task: `J find <tag or word> [more words]` → the 3 newest matching entries, printed exactly as stored (`--n N`, `--all`). If the user doubts it, say that this is the stored text — don't open the log to "double-check". `J tags` lists tags cheaply. Use `--all` only when asked. When the user asks about work in another project, or across projects ("when did I do this before, anywhere?", «я где-то уже это делал»), add `--everywhere`: it searches every project's journal plus the global one, each hit prefixed with `[project] path`.
 
 ## Recording (after milestones and at wrap-up, one Bash call each)
 Record on your own initiative — the user often forgets to ask at the end. Do it right after a milestone (commit, push, release, a fix verified, a decision made) and again at wrap-up if more happened since. Only for real work: files changed, something configured or set up, a problem solved or diagnosed, a decision made. Skip quick Q&A and explanations; when unsure, record a short entry rather than asking.

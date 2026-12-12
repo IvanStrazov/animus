@@ -13,7 +13,7 @@ Commands:
   add --title T [--tags a,b]      entry body from stdin -> log + INDEX
   amend [--title T] [--tags a,b] [--body]   fix the LAST entry (log + INDEX); --body: new body from stdin
   state                           stdin -> STATE.md
-  find TERM... [--n N] [--all]    matching entries, newest first
+  find TERM... [--n N] [--all] [--everywhere]   matching entries, newest first; --everywhere: all journals
   tags                            tag counts
   save FILE [--data] [--name N]   copy a small file into scripts/ or data/
   where                           print the journal dir
@@ -365,11 +365,38 @@ def entries(j: Path):
                 yield sec.strip()
 
 
+def all_journals():
+    """Every journal on this machine: the global one plus <project>/.journal for each project seen in
+    Claude Code transcripts (the same discovery as animus-brief)."""
+    here = journal_dir(os.getcwd())
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import brief
+        found = brief.journals()
+    except Exception:
+        found = []
+    seen, out = set(), []
+    for d in [GLOBAL_DIR, here] + found:
+        k = str(d).lower()
+        if k not in seen and (d / "log").is_dir():
+            seen.add(k)
+            out.append(d)
+    return out
+
+
+def journal_label(j: Path) -> str:
+    return "~/journal" if str(j).lower() == str(GLOBAL_DIR).lower() else j.parent.name
+
+
 def cmd_find(args):
-    j = journal_dir(os.getcwd())
     terms = [t.lower().lstrip("#") for t in args.terms]
-    hits = [e for e in entries(j) if all(t in e.lower() for t in terms)]
-    hits.reverse()
+    match = lambda e: all(t in e.lower() for t in terms)
+    if args.everywhere:
+        hits = [(e[3:19], f"[{journal_label(j)}] {j}\n{e}") for j in all_journals() for e in entries(j) if match(e)]
+        hits = [h for _, h in sorted(hits, key=lambda x: x[0], reverse=True)]
+    else:
+        hits = [e for e in entries(journal_dir(os.getcwd())) if match(e)]
+        hits.reverse()
     if not args.all:
         hits = hits[:args.n]
     print("\n\n".join(hits) if hits else "[journal] nothing found")
@@ -478,7 +505,8 @@ def main():
     m.add_argument("--body", action="store_true"); m.set_defaults(f=cmd_amend)
     sp.add_parser("state").set_defaults(f=cmd_state)
     f = sp.add_parser("find"); f.add_argument("terms", nargs="+"); f.add_argument("--n", type=int, default=3)
-    f.add_argument("--all", action="store_true"); f.set_defaults(f=cmd_find)
+    f.add_argument("--all", action="store_true")
+    f.add_argument("--everywhere", action="store_true"); f.set_defaults(f=cmd_find)
     sp.add_parser("tags").set_defaults(f=cmd_tags)
     s = sp.add_parser("save"); s.add_argument("file"); s.add_argument("--data", action="store_true")
     s.add_argument("--name"); s.set_defaults(f=cmd_save)

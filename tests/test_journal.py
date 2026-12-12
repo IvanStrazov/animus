@@ -117,6 +117,24 @@ class JournalTest(unittest.TestCase):
         self.assertEqual(self.run_j("find", "parser", "--all").stdout.count("## "), 5)
         self.assertIn("nothing found", self.run_j("find", "nope").stdout)
 
+    def test_find_everywhere_searches_other_projects(self):
+        other = self.tmp / "other"
+        other.mkdir()
+        self.add("Here: parser fix", "parser", "Done: here")
+        self.run_j("add", "--title", "There: parser rewrite", "--tags", "parser", stdin="Done: there", cwd=other)
+        self.run_j("add", "--title", "Global: parser idea", "--tags", "parser", stdin="Idea", cwd=tempfile.gettempdir())  # projectless -> global
+        # the other project is known only from a Claude Code transcript
+        t = self.claude / "projects" / "other" / "s.jsonl"
+        t.parent.mkdir(parents=True)
+        t.write_text(json.dumps({"type": "user", "cwd": str(other)}) + "\n", encoding="utf-8")
+        self.assertNotIn("There", self.run_j("find", "parser").stdout)
+        out = self.run_j("find", "parser", "--everywhere", "--all").stdout
+        self.assertEqual(out.count("## "), 3)
+        self.assertIn("[other]", out)
+        self.assertIn("[~/journal]", out)
+        self.assertIn("[proj]", out)
+        self.assertIn("nothing found", self.run_j("find", "nope", "--everywhere").stdout)
+
     def test_unicode_roundtrip(self):
         self.add("Naïve café parser", "café-ünïcode", "Décision: regex → ok")
         self.assertIn("Décision: regex → ok", self.run_j("find", "café").stdout)

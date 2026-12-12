@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.0 — 2026-12-12
+- journal: `find TERM --everywhere` searches the journals of all projects (found the same way as brief: the global journal plus `<project>/.journal` for each project in Claude Code transcripts), newest first, each hit labelled `[project] path`. The default limit of 3 hits and `--all` work as before.
+- limits: `install-statusline` works on Python 3.9 (`Path.write_text(newline=)` needs 3.10). The calibration test no longer fails when started at a minute ending in 5.
+
 ## 1.2.1 — 2026-12-12
 - Lite: text reworded for the directory's policy check (it matches words): no file names with extensions, config paths, links, install steps or words about credentials in the skills, README and privacy policy. Lite keeps the portrait in `~/journal/portrait/`, with the user's choices in a `## Choices` section.
 - New: **Animus Lite** in `lite/` (`animus-lite` 1.0.0 in the same marketplace): journal, relay, brief, review, portrait and coach as Markdown skills only, with no scripts, hooks or network, in the same file layout as the full plugin.

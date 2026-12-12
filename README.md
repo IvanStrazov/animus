@@ -1,7 +1,7 @@
 # Animus
 
 [![tests](https://github.com/IvanStrazov/animus/actions/workflows/test.yml/badge.svg)](https://github.com/IvanStrazov/animus/actions/workflows/test.yml)
-[![version](https://img.shields.io/badge/version-1.2.1-blue)](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-1.3.0-blue)](CHANGELOG.md)
 [![license: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 ![dependencies: none](https://img.shields.io/badge/dependencies-none-brightgreen)
 ![python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue)
@@ -55,7 +55,7 @@ Hooks run at session start and at the end of a turn; coach also looks at each pr
 
 - **≤ 40-line project snapshot** (`STATE.md`) + the last 5 session lines at session start. That's all.
 - **≤ 20 lines per session entry**, written in one shell call after milestones and at wrap-up — without you having to ask.
-- **Lookup by task tag**: `find <tag>` returns only the 3 newest matching entries.
+- **Lookup by task tag**: `find <tag>` returns only the 3 newest matching entries. `find <tag> --everywhere` searches every project's journal (and the global one), each hit labelled with its project.
 - A `Stop` hook stays silent unless the session did work (a commit/push, or 3+ file edits) since the last record. `JOURNAL_NUDGE_EDITS=0` turns the reminder off.
 
 ```
