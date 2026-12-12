@@ -5,6 +5,7 @@
 [![license: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 ![dependencies: none](https://img.shields.io/badge/dependencies-none-brightgreen)
 ![python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue)
+[![Claude plugin directory: animus-lite](https://img.shields.io/badge/Claude%20plugin%20directory-animus--lite-d97757)](https://claude.ai/customize/plugins/id/b77e400a-f978-4aff-a8f0-7acdbd703213%40anthropic-plugin-directory)
 
 **Small, local, token-frugal skills that let Claude Code remember you and your work.** One plugin, seven skills, one update.
 
@@ -20,7 +21,7 @@
 
 Every skill is one stdlib Python script plus plain Markdown: no database, no vector store, no background process, no network, no extra model calls. Everything stays on your machine. Russian trigger phrases work too («что по проектам», «запиши в журнал», «передай в новую сессию»…).
 
-**Animus Lite** ([`lite/`](lite/)): the same journal, relay, brief, review, portrait and coach as Markdown skills only, with no scripts, hooks or network, for places that accept nothing else. Budgets are then kept by Claude instead of code, and `limits` is not included. Same files, so you can switch either way; install one of the two.
+**Animus Lite** ([`lite/`](lite/), [in the Claude plugin directory](https://claude.ai/customize/plugins/id/b77e400a-f978-4aff-a8f0-7acdbd703213%40anthropic-plugin-directory)): the same journal, relay, brief, review, portrait and coach as Markdown skills only, with no scripts, hooks or network, for places that accept nothing else. Budgets are then kept by Claude instead of code, and `limits` is not included. Same files, so you can switch either way; install one of the two.
 
 The name nods to the memory machine from Assassin's Creed and to the Latin *animus*, "mind". Not affiliated with Ubisoft.
 
