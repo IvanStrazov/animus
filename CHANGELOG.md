@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.3.1 — 2026-12-15
+- relay: the context-fill offer checks the window with the desktop app. When the hook's window is an estimate (settings or default), Claude first reads the real one with the app's context tool (`get_usage`), stores it with the new `relay.py window N --model M`, and skips the offer if the app's % is below the threshold. From then on the hook uses the stored window for that model (source "reported by the app") until `autoCompactWindow` changes. `RELAY_CONTEXT_WINDOW` still wins; `RELAY_WINDOW_FILE` moves the store (default `~/.claude/animus-relay-window.json`).
+
 ## 1.3.0 — 2026-12-12
 - journal: `find TERM --everywhere` searches the journals of all projects (found the same way as brief: the global journal plus `<project>/.journal` for each project in Claude Code transcripts), newest first, each hit labelled `[project] path`. The default limit of 3 hits and `--all` work as before.
 - limits: `install-statusline` works on Python 3.9 (`Path.write_text(newline=)` needs 3.10). The calibration test no longer fails when started at a minute ending in 5.

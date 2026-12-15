@@ -17,11 +17,13 @@ Commands:
   where                    print the relay dir
   check [PATH]             is it safe to close/delete this session? exit 1 if work would be lost
   stop                     Stop hook: past 50% / 80% of the context, ask Claude to offer a handoff (buttons)
+  window N [--model M]     remember the context window the app reports (e.g. desktop get_usage)
 
 RELAY_OFFER_AT (default "50,80", "0" = off) sets the offer thresholds in % of the context window;
-The context window is RELAY_CONTEXT_WINDOW if set; else Claude Code's autoCompactWindow (settings cascade:
-~/.claude/settings.json, settings.local.json, then <project>/.claude/ ones; later wins); else 200k, 1M once
-a session goes past 200k.
+The context window is RELAY_CONTEXT_WINDOW if set; else the window the app last reported for the model
+(`window`, kept while autoCompactWindow stays the same); else Claude Code's autoCompactWindow (settings
+cascade: ~/.claude/settings.json, settings.local.json, then <project>/.claude/ ones; later wins); else 200k,
+1M once a session goes past 200k.
 
 Standard library only, Python 3.9+. No network.
 """
@@ -521,6 +523,7 @@ def _float_list(s, default):
 
 OFFER_AT = _float_list(os.environ.get("RELAY_OFFER_AT", "50,80"), [50.0, 80.0])  # % of the context window
 OFFER_STATE = Path(os.environ.get("RELAY_STATE_FILE") or CLAUDE_DIR / "animus-relay-offers.json").expanduser()
+WINDOW_STATE = Path(os.environ.get("RELAY_WINDOW_FILE") or CLAUDE_DIR / "animus-relay-window.json").expanduser()
 
 
 def conversation_keys(transcript, sid):
@@ -610,9 +613,28 @@ def settings_window(cwd, model):
     return found
 
 
+def _load_windows():
+    try:
+        d = json.loads(WINDOW_STATE.read_text(encoding="utf-8"))
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def app_window(model, setting):
+    """The window the app reported for this model (`window`), while the autoCompactWindow setting is
+    what it was then; else None."""
+    e = _load_windows().get(model or "")
+    if not isinstance(e, dict) or e.get("setting") != setting:
+        return None
+    w = e.get("window")
+    return int(w) if isinstance(w, int) and not isinstance(w, bool) and w > 0 else None
+
+
 def context_window(peak, cwd=None, model=""):
-    """(window, source): RELAY_CONTEXT_WINDOW if set; else autoCompactWindow from Claude Code settings;
-    else 200k, or 1M once the session has gone past 200k."""
+    """(window, source): RELAY_CONTEXT_WINDOW if set; else the window the app reported (`window`) while
+    autoCompactWindow is unchanged; else autoCompactWindow from Claude Code settings; else 200k, or 1M once
+    the session has gone past 200k."""
     try:
         w = int(os.environ.get("RELAY_CONTEXT_WINDOW") or 0)
     except ValueError:
@@ -620,11 +642,14 @@ def context_window(peak, cwd=None, model=""):
     if w > 0:
         return w, "RELAY_CONTEXT_WINDOW"
     try:
-        w = settings_window(cwd, model)
+        setting = settings_window(cwd, model)
     except Exception:
-        w = None
+        setting = None
+    w = app_window(model, setting)
     if w:
-        return w, "autoCompactWindow"
+        return w, "reported by the app"
+    if setting:
+        return setting, "autoCompactWindow"
     return (1_000_000 if peak > 200_000 else 200_000), "default"
 
 
@@ -641,6 +666,20 @@ def _save_offers(d):
     d = {k: v for k, v in d.items() if isinstance(v, dict) and v.get("t", 0) > cutoff}
     OFFER_STATE.parent.mkdir(parents=True, exist_ok=True)
     OFFER_STATE.write_text(json.dumps(d, indent=1) + "\n", encoding="utf-8")
+
+
+def cmd_window(a):
+    """Remember the context window the app reported, per model, with the autoCompactWindow setting of
+    the moment: once that setting changes, the stored value is no longer used."""
+    if a.n <= 0:
+        sys.exit("window must be a positive number of tokens")
+    model = a.model or ""
+    d = _load_windows()
+    d[model] = {"window": a.n, "setting": settings_window(os.getcwd(), model),
+                "t": dt.datetime.now().isoformat(timespec="seconds")}
+    WINDOW_STATE.parent.mkdir(parents=True, exist_ok=True)
+    WINDOW_STATE.write_text(json.dumps(d, indent=1) + "\n", encoding="utf-8")
+    print(f"context window {a.n // 1000}k remembered" + (f" for {model}" if model else ""))
 
 
 def cmd_stop(_):
@@ -673,7 +712,15 @@ def cmd_stop(_):
         return  # an offer must never break a turn
     later = [x for x in OFFER_AT if x > due]
     again = f"don't ask again before {later[0]:g}%" if later else "don't ask again in this session"
+    me = f'"{Path(sys.executable).as_posix()}" "{Path(__file__).resolve().as_posix()}"'
+    mflag = f" --model {model}" if model else ""
+    check = "" if source == "reported by the app" else (
+        "First, if you have a tool that reports this session's context window (e.g. "
+        "mcp__ccd_session_mgmt__get_usage), call it, run "
+        f"`{me} window <contextWindow>{mflag}`, and use its percentUsed below; "
+        f"if that is under {due:g}%, skip the offer and say nothing about it; otherwise go on. ")
     reason = (f"[relay] The context is {pct:.0f}% full (~{used // 1000}k of {window // 1000}k tokens, {source}). "
+              + check +
               "Offer the user a handoff now, with buttons: ask ONE question in the user's language — "
               "save the context and continue in a fresh session? — via your question/buttons tool "
               "(AskUserQuestion, or the app's next-step box if this host has one), with two options: "
@@ -693,6 +740,10 @@ def main(argv=None):
     sub.add_parser("context").set_defaults(fn=cmd_context)
     sub.add_parser("stop").set_defaults(fn=cmd_stop)
     sub.add_parser("gather").set_defaults(fn=cmd_gather)
+    p = sub.add_parser("window", help="remember the context window the app reports")
+    p.add_argument("n", type=int)
+    p.add_argument("--model", default="")
+    p.set_defaults(fn=cmd_window)
     p = sub.add_parser("save")
     p.add_argument("--title", required=True)
     p.add_argument("--force", action="store_true", help="save even without a 'Next step:' line")

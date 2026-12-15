@@ -303,6 +303,27 @@ class RelayTest(unittest.TestCase):
         (user / "settings.json").unlink()                                             # nothing: default 200k
         self.assertIn("of 200k tokens, default", self.stop(self.transcript(110_000), sid="g", **payload)["reason"])
 
+    def test_stop_window_reported_by_app(self):
+        self.env["RELAY_STATE_FILE"] = str(self.tmp / "offers.json")
+        self.env["RELAY_WINDOW_FILE"] = str(self.tmp / "window.json")
+        user = self.tmp / "claude"
+        user.mkdir()
+        (user / "settings.json").write_text(json.dumps({"autoCompactWindow": 400_000}), encoding="utf-8")
+        payload = {"cwd": str(self.proj)}
+        out = self.stop(self.transcript(200_000), sid="a", **payload)["reason"]      # settings: 50%
+        self.assertIn("get_usage", out)                                               # asks to check
+        self.assertIn("window <contextWindow> --model m", out)
+        self.assertIn("under 50%", out)
+        self.assertIn("remembered for m", self.run_r("window", "1000000", "--model", "m").stdout)
+        self.assertIsNone(self.stop(self.transcript(210_000), sid="a", **payload))  # 21% of 1M: quiet
+        out = self.stop(self.transcript(500_000), sid="a", **payload)["reason"]      # 50% of 1M: offer
+        self.assertIn("of 1000k tokens, reported by the app", out)
+        self.assertNotIn("get_usage", out)                                            # no second check
+        (user / "settings.json").write_text(json.dumps({"autoCompactWindow": 300_000}), encoding="utf-8")
+        self.assertIn("of 300k tokens, autoCompactWindow",                            # setting changed
+                      self.stop(self.transcript(160_000), sid="b", **payload)["reason"])
+        self.assertNotEqual(self.run_r("window", "0", ok=False).returncode, 0)
+
     def test_clear_finds_handoff_saved_in_a_child_project(self):
         # session started in a folder of repos, handoff saved from inside one repo (the shell's cwd)
         child = self.proj / "repo"
