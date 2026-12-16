@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.3.2 — 2026-12-16
+- relay: plain `/relay` saves and clears in one go. Typed with nothing else (or «обнови сессию», «сохрани и очисти»), Claude writes the handoff and clears the same session itself where the host allows it, with no confirmation round; any short message («го») then continues from it. The line for a new session is given only when the user asks for a new or later session, or the session cannot be cleared.
+
 ## 1.3.1 — 2026-12-15
 - relay: the context-fill offer checks the window with the desktop app. When the hook's window is an estimate (settings or default), Claude first reads the real one with the app's context tool (`get_usage`), stores it with the new `relay.py window N --model M`, and skips the offer if the app's % is below the threshold. From then on the hook uses the stored window for that model (source "reported by the app") until `autoCompactWindow` changes. `RELAY_CONTEXT_WINDOW` still wins; `RELAY_WINDOW_FILE` moves the store (default `~/.claude/animus-relay-window.json`).
 

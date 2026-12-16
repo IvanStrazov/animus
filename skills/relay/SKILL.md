@@ -1,6 +1,6 @@
 ---
 name: relay
-description: Hand the current work over to a fresh Claude Code session without losing the thread — when the context has grown too big, before a restart, or to continue tomorrow; and pick a waiting handoff up in the new session. Use on /relay, when the `[relay]` Stop hook reports the context is filling up, "save the context and restart", "hand this over to a new session", "continue from the handoff", when the start-of-session context shows a `[relay] handoff waiting` line, when the user wants to close, end or delete the session ("we're done", "can I delete this session?"), or in Russian — «передай в новую сессию», «сохрани контекст», «продолжим завтра», «подхвати передачу», «заканчиваем», «можно удалять сессию?».
+description: Hand the current work over to a fresh Claude Code session without losing the thread — when the context has grown too big, before a restart, or to continue tomorrow; and pick a waiting handoff up in the new session. Use on /relay, when the `[relay]` Stop hook reports the context is filling up, "save the context and restart", "hand this over to a new session", "continue from the handoff", when the start-of-session context shows a `[relay] handoff waiting` line, when the user wants to close, end or delete the session ("we're done", "can I delete this session?"), or in Russian — «передай в новую сессию», «сохрани контекст», «обнови сессию», «сохрани и очисти», «продолжим завтра», «подхвати передачу», «заканчиваем», «можно удалять сессию?».
 ---
 
 # Relay
@@ -12,6 +12,9 @@ A Stop hook (`R stop`) checks the context after each turn. When it passes 50% (a
 - Yes: do "Handing over" below right away, then continue in this same session after a clear: if you have a tool that clears this session (in the Claude desktop app, `mcp__ccd_session_mgmt__clear_session` with `session_id: "self"`; the yes button is the user's request for it), call it as your last action and end with one line in the user's language: after the clear, send any short message (e.g. «го») to continue. Without such a tool, tell the user to type `/clear` and then «го». Skip step 4 of "Handing over" (the new-session line) in this case.
 - No: carry on, and don't bring it up again until the hook does.
 Don't offer a handoff by yourself on top of this.
+
+## Save and clear (plain `/relay`)
+When the user types `/relay` with nothing else, or asks to refresh, restart or clear the session while keeping the context («обнови сессию», «сохрани и очисти», «перезапусти сессию», "refresh the session"), that is the request for both steps: do "Handing over" below, then clear and continue exactly as in "Yes" above. No confirmation round, no questions about what to save. Use the new-session line (step 4) only when the user asks for a new or later session («продолжим завтра», "in a new session") or there is no way to clear this one.
 
 ## Handing over (old session)
 1. `R gather` — git state, STATE.md, recent journal entries. Do not re-read files you already know.
