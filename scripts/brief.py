@@ -99,11 +99,19 @@ def known_cwds():
     return cwds
 
 
+def path_key(d):
+    """One key per folder however it is spelled (Windows 8.3 short names like RUNNER~1, case)."""
+    try:
+        return str(Path(d).resolve()).lower()
+    except (OSError, RuntimeError):
+        return str(d).lower()
+
+
 def journals():
     seen, out = set(), []
     # the current folder counts even if no transcript mentions it yet
     for d in [JOURNAL_GLOBAL, journal_dir(os.getcwd())] + sorted({journal_dir(c) for c in known_cwds()}, key=str):
-        k = str(d).lower()
+        k = path_key(d)
         if k not in seen and (d / "INDEX.md").is_file():
             seen.add(k)
             out.append(d)

@@ -365,6 +365,14 @@ def entries(j: Path):
                 yield sec.strip()
 
 
+def path_key(d):
+    """One key per folder however it is spelled (Windows 8.3 short names like RUNNER~1, case)."""
+    try:
+        return str(Path(d).resolve()).lower()
+    except (OSError, RuntimeError):
+        return str(d).lower()
+
+
 def all_journals():
     """Every journal on this machine: the global one plus <project>/.journal for each project seen in
     Claude Code transcripts (the same discovery as animus-brief)."""
@@ -377,7 +385,7 @@ def all_journals():
         found = []
     seen, out = set(), []
     for d in [GLOBAL_DIR, here] + found:
-        k = str(d).lower()
+        k = path_key(d)
         if k not in seen and (d / "log").is_dir():
             seen.add(k)
             out.append(d)
@@ -385,7 +393,7 @@ def all_journals():
 
 
 def journal_label(j: Path) -> str:
-    return "~/journal" if str(j).lower() == str(GLOBAL_DIR).lower() else j.parent.name
+    return "~/journal" if path_key(j) == path_key(GLOBAL_DIR) else j.parent.name
 
 
 def cmd_find(args):

@@ -163,15 +163,23 @@ CLEAR_WINDOW_MIN = float(os.environ.get("RELAY_CLEAR_WINDOW_MIN") or 15)
 NEARBY_HOURS = float(os.environ.get("RELAY_NEARBY_HOURS") or 24)
 
 
+def path_key(d):
+    """One key per folder however it is spelled (Windows 8.3 short names like RUNNER~1, case)."""
+    try:
+        return str(Path(d).resolve()).lower()
+    except (OSError, RuntimeError):
+        return str(d).lower()
+
+
 def nearby_relay_dirs(cwd, depth=2):
     """Relay dirs of the projects around cwd: its parent folders' and the projects up to `depth` levels below.
     A session started in a folder of repos often saves its handoff from inside one repo (the shell's cwd),
     and the reverse; without this, /clear would not find it."""
     own = relay_dir(cwd)
-    out, seen = [], {str(own).lower()}
+    out, seen = [], {path_key(own)}
 
     def add(d):
-        k = str(d).lower()
+        k = path_key(d)
         if k not in seen and d.is_dir():
             seen.add(k)
             out.append(d)

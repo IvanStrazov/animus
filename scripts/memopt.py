@@ -201,10 +201,10 @@ def known_projects():
         sys.path.insert(0, str(HERE))
         import brief
         js = brief.journals()
-        g = str(brief.JOURNAL_GLOBAL).lower()
+        g = brief.path_key(brief.JOURNAL_GLOBAL)
     except Exception:
         return []
-    return [(j.parent.name, j.parent) for j in js if str(j).lower() != g]
+    return [(j.parent.name, j.parent) for j in js if brief.path_key(j) != g]
 
 
 def toolbox():

@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.5.1 — 2026-12-19
+- journal, brief, relay, memory-optimization: a folder spelled two ways (a Windows 8.3 short name such as `RUNNER~1`, or different case) counts once. Before, `find --everywhere` and brief could list the same journal twice; this failed the Windows CI since 1.3.0.
+
 ## 1.5.0 — 2026-12-19
 - New skill `memory-optimization` (`scripts/memopt.py`): keeps Claude Code's auto-memory small. Session start adds one routing line (project notes → that project's journal, tool notes → toolbox cards, memory keeps notes about the user and cross-project facts) and, when `MEMORY.md` is past `MEMOPT_THRESHOLD` (50% of the 200-line / 25 KB load limit), an offer to optimize, run only on the user's yes. A `PostToolUse` hook on Write/Edit does the same right after a note is written into memory, once per session per kind. `status` shows the fill and every note with hints; `to-journal` and `to-tool` move a note (backup first to `~/.claude/backups/memory/`), leaving an indexed link under `## Tools` for tool cards.
 
