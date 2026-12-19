@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.5.2 — 2026-12-19
+- brief, memory-optimization: a project is found from every folder a session worked in, not only the one it started in. Before, a project entered with `cd` mid-session (a session started in its parent folder) was missing from brief and from `memopt status`.
+
 ## 1.5.1 — 2026-12-19
 - journal, brief, relay, memory-optimization: a folder spelled two ways (a Windows 8.3 short name such as `RUNNER~1`, or different case) counts once. Before, `find --everywhere` and brief could list the same journal twice; this failed the Windows CI since 1.3.0.
 

@@ -1,7 +1,7 @@
 # Animus
 
 [![tests](https://github.com/IvanStrazov/animus/actions/workflows/test.yml/badge.svg)](https://github.com/IvanStrazov/animus/actions/workflows/test.yml)
-[![version](https://img.shields.io/badge/version-1.5.1-blue)](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-1.5.2-blue)](CHANGELOG.md)
 [![license: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 ![dependencies: none](https://img.shields.io/badge/dependencies-none-brightgreen)
 ![python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue)

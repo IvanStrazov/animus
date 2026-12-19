@@ -79,22 +79,24 @@ def journal_dir(cwd):
     return Path(top or p) / ".journal"
 
 
+CWD_RE = re.compile(rb'"cwd"\s*:\s*"((?:[^"\\]|\\.)*)"')
+
+
 def known_cwds():
+    """Every folder a session worked in, not just the one it started in: a session that starts in a
+    parent folder and moves into a project (cd) must still surface that project's journal."""
     root = CLAUDE_DIR / "projects"
-    cwds = set()
+    raw = set()
     for f in root.glob("*/*.jsonl") if root.is_dir() else []:
         try:
-            with open(f, encoding="utf-8", errors="replace") as fh:
-                for i, line in enumerate(fh):
-                    if '"cwd"' in line:
-                        try:
-                            cwds.add(json.loads(line)["cwd"])
-                            break
-                        except (ValueError, KeyError):
-                            pass
-                    if i > 50:
-                        break
+            raw.update(CWD_RE.findall(f.read_bytes()))
         except OSError:
+            pass
+    cwds = set()
+    for r in raw:
+        try:
+            cwds.add(json.loads(b'"' + r + b'"'))
+        except ValueError:
             pass
     return cwds
 

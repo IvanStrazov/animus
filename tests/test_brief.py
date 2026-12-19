@@ -69,6 +69,20 @@ class BriefTest(unittest.TestCase):
         self.assertLess(out.index("#article"), out.index("bot —"))
         self.assertIn("Very old", self.run_b("show", "--days", "100"))
 
+    def test_project_entered_mid_session_is_known(self):
+        # session starts in a parent folder and only later works inside the project (cd)
+        moved = self.tmp / "work" / "later"
+        moved.mkdir(parents=True)
+        lines = [{"type": "user", "cwd": str(self.tmp / "work")}, {"type": "assistant", "cwd": str(moved)}]
+        (self.claude / "projects" / "p" / "m.jsonl").write_text(
+            "\n".join(json.dumps(x, separators=(",", ":")) for x in lines) + "\n", encoding="utf-8")
+        code = "import sys; sys.path.insert(0, sys.argv[1]); import brief; print('\\n'.join(brief.known_cwds()))"
+        r = subprocess.run([sys.executable, "-c", code, str(SCRIPT.parent)], env=self.env, capture_output=True,
+                           text=True, encoding="utf-8")
+        found = set(r.stdout.split("\n"))
+        self.assertIn(str(moved), found, r.stderr)
+        self.assertIn(str(self.proj), found)
+
     def test_empty_and_where(self):
         self.assertIn("no journal activity", self.run_b("show"))
         self.write(self.glob, [(self.now, ["a"], "A", "b")])
