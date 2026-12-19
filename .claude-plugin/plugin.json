@@ -1,7 +1,7 @@
 {
   "name": "animus",
-  "version": "1.4.0",
-  "description": "Small, local, token-frugal skills that let Claude Code remember you and your work: a project journal on a hard token budget, a portrait of you, a status brief across projects, token spend per task, tips on spending less and prompting better, session handoffs, reviews by another model, and a catalog of the tools installed on your machine. Stdlib Python, plain Markdown, no network.",
+  "version": "1.5.0",
+  "description": "Small, local, token-frugal skills that let Claude Code remember you and your work: a project journal on a hard token budget, a portrait of you, a status brief across projects, token spend per task, tips on spending less and prompting better, session handoffs, reviews by another model, a catalog of the tools installed on your machine, and upkeep of Claude Code's auto-memory. Stdlib Python, plain Markdown, no network.",
   "author": {
     "name": "Ivan Strazov",
     "url": "https://github.com/IvanStrazov"
@@ -25,6 +25,7 @@
     "relay",
     "review",
     "toolbox",
+    "memory-optimization",
     "animus"
   ]
 }

@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.5.0 — 2026-12-19
+- New skill `memory-optimization` (`scripts/memopt.py`): keeps Claude Code's auto-memory small. Session start adds one routing line (project notes → that project's journal, tool notes → toolbox cards, memory keeps notes about the user and cross-project facts) and, when `MEMORY.md` is past `MEMOPT_THRESHOLD` (50% of the 200-line / 25 KB load limit), an offer to optimize, run only on the user's yes. A `PostToolUse` hook on Write/Edit does the same right after a note is written into memory, once per session per kind. `status` shows the fill and every note with hints; `to-journal` and `to-tool` move a note (backup first to `~/.claude/backups/memory/`), leaving an indexed link under `## Tools` for tool cards.
+
 ## 1.4.0 — 2026-12-19
 - New skill `toolbox`: a machine-wide catalog of installed tools and models (`~/.claude/toolbox/tools/<name>.md`, `TOOLBOX_DIR` moves it), so a new session knows what is already on the computer. Session start shows the catalog by category within 1500 characters; Claude records a card after installing something worth reusing and checks the catalog before installing. A `PostToolUse` hook on Bash/PowerShell reminds it after install and download commands (at most 3 times a session). `check` marks cards whose paths or commands are gone, `remove` keeps the card in `tools/.removed/`, `scan` lists candidates from pip environments, pipx/uv, npm -g, ollama, the Hugging Face cache and winget/brew.
 

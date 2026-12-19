@@ -1,13 +1,13 @@
 # Animus
 
 [![tests](https://github.com/IvanStrazov/animus/actions/workflows/test.yml/badge.svg)](https://github.com/IvanStrazov/animus/actions/workflows/test.yml)
-[![version](https://img.shields.io/badge/version-1.4.0-blue)](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-1.5.0-blue)](CHANGELOG.md)
 [![license: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 ![dependencies: none](https://img.shields.io/badge/dependencies-none-brightgreen)
 ![python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue)
 [![Claude plugin directory: animus-lite](https://img.shields.io/badge/Claude%20plugin%20directory-animus--lite-d97757)](https://claude.ai/customize/plugins/id/b77e400a-f978-4aff-a8f0-7acdbd703213%40anthropic-plugin-directory)
 
-**Small, local, token-frugal skills that let Claude Code remember you and your work.** One plugin, eight skills, one update.
+**Small, local, token-frugal skills that let Claude Code remember you and your work.** One plugin, nine skills, one update.
 
 | Skill | What it does | Say |
 |---|---|---|
@@ -19,6 +19,7 @@
 | [relay](#relay) | Hand work over to a fresh session without losing the thread | `/relay`, "hand this over to a new session" |
 | [review](#review) | Send work to another model for review, triage the answer | `/review`, "give this to another model to check" |
 | [toolbox](#toolbox) | A catalog of the tools installed on this machine, shown to every session | `/toolbox`, "what tools do we have" |
+| [memory-optimization](#memory-optimization) | Keeps Claude Code's auto-memory small: project notes go to journals, tool notes to toolbox cards | `/memory-optimization`, "optimize memory" |
 
 Every skill is one stdlib Python script plus plain Markdown: no database, no vector store, no background process, no network, no extra model calls. Everything stays on your machine. Russian trigger phrases work too («что по проектам», «запиши в журнал», «передай в новую сессию»…).
 
@@ -45,7 +46,7 @@ Hooks run at session start and at the end of a turn; coach also looks at each pr
 
 | Moment | What enters context |
 |---|---|
-| Session start | journal: `STATE.md` (≤ 40 lines) + 5 index lines, ≈ 800 tokens at worst; relay: one line per waiting handoff, else nothing; portrait digest only if you linked it (≈ 80–170 tokens); toolbox: the tool catalog, ≤ 1500 characters (≈ 400 tokens) |
+| Session start | journal: `STATE.md` (≤ 40 lines) + 5 index lines, ≈ 800 tokens at worst; relay: one line per waiting handoff, else nothing; portrait digest only if you linked it (≈ 80–170 tokens); toolbox: the tool catalog, ≤ 1500 characters (≈ 400 tokens); memory-optimization: one routing line (≈ 60 tokens), plus an offer to optimize when `MEMORY.md` is past 50% |
 | End of a turn | nothing, unless the session did unrecorded work (journal asks to record it) or the context passed 50% / 80% (relay offers a handoff, once per threshold) |
 | A prompt / a tool output | nothing, unless coach has a hint: one paragraph for Claude (≈ 100 tokens), at most once per session per kind |
 | Using a skill | its instructions (≈ 1–2.5 KB) + the script's capped output |
@@ -141,6 +142,17 @@ Install a speech-to-text model in one session, and the next one does not know it
 - **Filling it**: `scan` lists candidates: top-level pip packages of every Python and venv under your home, pipx/uv tools, npm -g, ollama models, the Hugging Face cache, winget/brew. You pick what goes in.
 
 Commands: `add NAME [--category --summary --run --path --project --body]`, `show`, `list`, `find`, `check`, `remove`, `scan`.
+
+## memory-optimization
+
+**Claude Code's auto-memory index (`MEMORY.md`) is loaded into every session, and only its first 200 lines / 25 KB. This keeps it for what every session needs.**
+
+- **Routing rule at every session start**: a new note about one project's work goes to that project's journal, a note about a tool to its toolbox card; memory keeps notes about you, how to work with you, and facts spanning projects.
+- **Auto-offer past 50%**: when `MEMORY.md` is fuller than `MEMOPT_THRESHOLD` (default 50% of the load limit), at session start or right after a note is written, Claude offers an optimization and runs it only on your yes.
+- **Optimization**: `status` lists every note with hints; Claude proposes note → destination, you confirm; `to-journal` moves a note into a project's journal (full text in `.journal/data/`, plus an entry), `to-tool` appends it to a toolbox card and leaves one indexed link under `## Tools`. Every move backs up first to `~/.claude/backups/memory/`.
+- A `PostToolUse` hook on Write/Edit stays silent unless the file is in a memory folder (at most one reminder of each kind per session).
+
+Commands: `context`, `hook-tool`, `status`, `to-journal`, `to-tool` — `python scripts/memopt.py -h`. Limits: `MEMOPT_THRESHOLD`, `MEMOPT_MAX_LINES`, `MEMOPT_MAX_KB`; `MEMOPT_DIR` forces the memory folder.
 
 ## How the parts talk
 
