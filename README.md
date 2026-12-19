@@ -1,13 +1,13 @@
 # Animus
 
 [![tests](https://github.com/IvanStrazov/animus/actions/workflows/test.yml/badge.svg)](https://github.com/IvanStrazov/animus/actions/workflows/test.yml)
-[![version](https://img.shields.io/badge/version-1.3.2-blue)](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-1.4.0-blue)](CHANGELOG.md)
 [![license: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 ![dependencies: none](https://img.shields.io/badge/dependencies-none-brightgreen)
 ![python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue)
 [![Claude plugin directory: animus-lite](https://img.shields.io/badge/Claude%20plugin%20directory-animus--lite-d97757)](https://claude.ai/customize/plugins/id/b77e400a-f978-4aff-a8f0-7acdbd703213%40anthropic-plugin-directory)
 
-**Small, local, token-frugal skills that let Claude Code remember you and your work.** One plugin, seven skills, one update.
+**Small, local, token-frugal skills that let Claude Code remember you and your work.** One plugin, eight skills, one update.
 
 | Skill | What it does | Say |
 |---|---|---|
@@ -18,6 +18,7 @@
 | [coach](#coach) | Tips on spending less of your limit and wording prompts better, with numbers | `/coach`, "what am I doing wrong" |
 | [relay](#relay) | Hand work over to a fresh session without losing the thread | `/relay`, "hand this over to a new session" |
 | [review](#review) | Send work to another model for review, triage the answer | `/review`, "give this to another model to check" |
+| [toolbox](#toolbox) | A catalog of the tools installed on this machine, shown to every session | `/toolbox`, "what tools do we have" |
 
 Every skill is one stdlib Python script plus plain Markdown: no database, no vector store, no background process, no network, no extra model calls. Everything stays on your machine. Russian trigger phrases work too («что по проектам», «запиши в журнал», «передай в новую сессию»…).
 
@@ -44,7 +45,7 @@ Hooks run at session start and at the end of a turn; coach also looks at each pr
 
 | Moment | What enters context |
 |---|---|
-| Session start | journal: `STATE.md` (≤ 40 lines) + 5 index lines, ≈ 800 tokens at worst; relay: one line per waiting handoff, else nothing; portrait digest only if you linked it (≈ 80–170 tokens) |
+| Session start | journal: `STATE.md` (≤ 40 lines) + 5 index lines, ≈ 800 tokens at worst; relay: one line per waiting handoff, else nothing; portrait digest only if you linked it (≈ 80–170 tokens); toolbox: the tool catalog, ≤ 1500 characters (≈ 400 tokens) |
 | End of a turn | nothing, unless the session did unrecorded work (journal asks to record it) or the context passed 50% / 80% (relay offers a handoff, once per threshold) |
 | A prompt / a tool output | nothing, unless coach has a hint: one paragraph for Claude (≈ 100 tokens), at most once per session per kind |
 | Using a skill | its instructions (≈ 1–2.5 KB) + the script's capped output |
@@ -127,6 +128,19 @@ Handoffs live in `<project>/.journal/relay/` (or `~/journal/relay/`), git-ignore
 - **Back**: Claude triages every finding into **accept / reject / discuss** with reasons, disagreeing openly when the reviewer is wrong. Nothing is implemented until you confirm; the outcome goes to the journal.
 
 Stored in `<project>/.journal/review/` with an `INDEX.md`. Commands: `gather`, `sizes FILE...`, `save --title T`, `in ANSWER.md`, `close ID`, `list`.
+
+## toolbox
+
+**What is already installed on this machine, known to every session.**
+
+Install a speech-to-text model in one session, and the next one does not know it exists. toolbox keeps one catalog for the whole machine (`~/.claude/toolbox/tools/<name>.md`, not per project): a card per tool with its category, a one-line summary, the exact command that runs it, its paths and notes (≤ 30 lines: models, sizes, gotchas).
+
+- **Session start**: the catalog by category, one line each (≤ 1500 characters, `TOOLBOX_CONTEXT_CHARS`; names only if it gets longer). Claude checks it before installing anything.
+- **Recording**: Claude adds a card after installing a tool worth reusing, without being asked. A `PostToolUse` hook notices install and download commands (pip, pipx/uv, npm -g, winget, brew, cargo, git clone, ollama pull, Hugging Face downloads, model files) and reminds it, at most 3 times a session; project dependencies (`-r`, `-e`) are ignored.
+- **Upkeep**: `check` verifies that paths and commands still exist and marks the rest `(missing?)`; `remove` moves a card to `tools/.removed/`.
+- **Filling it**: `scan` lists candidates: top-level pip packages of every Python and venv under your home, pipx/uv tools, npm -g, ollama models, the Hugging Face cache, winget/brew. You pick what goes in.
+
+Commands: `add NAME [--category --summary --run --path --project --body]`, `show`, `list`, `find`, `check`, `remove`, `scan`.
 
 ## How the parts talk
 

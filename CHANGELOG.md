@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.4.0 — 2026-12-19
+- New skill `toolbox`: a machine-wide catalog of installed tools and models (`~/.claude/toolbox/tools/<name>.md`, `TOOLBOX_DIR` moves it), so a new session knows what is already on the computer. Session start shows the catalog by category within 1500 characters; Claude records a card after installing something worth reusing and checks the catalog before installing. A `PostToolUse` hook on Bash/PowerShell reminds it after install and download commands (at most 3 times a session). `check` marks cards whose paths or commands are gone, `remove` keeps the card in `tools/.removed/`, `scan` lists candidates from pip environments, pipx/uv, npm -g, ollama, the Hugging Face cache and winget/brew.
+
 ## 1.3.2 — 2026-12-16
 - relay: plain `/relay` saves and clears in one go. Typed with nothing else (or «обнови сессию», «сохрани и очисти»), Claude writes the handoff and clears the same session itself where the host allows it, with no confirmation round; any short message («го») then continues from it. The line for a new session is given only when the user asks for a new or later session, or the session cannot be cleared.
 
