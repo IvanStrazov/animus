@@ -259,17 +259,32 @@ def attribute(resps):
         by_session.setdefault(r["session"], []).append(r)
     for rs in by_session.values():
         rs.sort(key=lambda r: r["ts"])
-        cwd = next((r["cwd"] for r in rs if r["cwd"]), "")
-        jdir = journal_dir(cwd) if cwd else JOURNAL_GLOBAL
+        first = next((r["cwd"] for r in rs if r["cwd"]), "")
+        # Every folder the session worked in, not just the first: a session that starts in a parent
+        # folder and moves into a project (cd) records its journal entries in that project.
+        cwds = list(dict.fromkeys(r["cwd"] for r in rs if r["cwd"])) or [""]
+        jdirs = {}
+        for c in cwds:
+            j = journal_dir(c) if c else JOURNAL_GLOBAL
+            jdirs.setdefault(_resolved(j), (j, c))
         start, end = rs[0]["ts"], rs[-1]["ts"] + dt.timedelta(minutes=30)
-        entries = [e for e in journal_entries(jdir) if start - dt.timedelta(minutes=1) <= e[0] <= end]
-        proj = project_name(cwd) if cwd else "?"
+        entries = sorted((e[0], e[1], c) for j, c in jdirs.values() for e in journal_entries(j)
+                         if start - dt.timedelta(minutes=1) <= e[0] <= end)
         for r in rs:
-            r["project"] = proj
             nxt = next((e for e in entries if e[0] >= r["ts"] - dt.timedelta(minutes=1)), None)
             e = nxt or (entries[-1] if entries else None)
+            src = (e[2] if e and e[2] else "") or r["cwd"] or first
+            proj = project_name(src) if src else "?"
+            r["project"] = proj
             r["task"] = e[1] if e else f"{NO_JOURNAL} {proj}"
     return resps
+
+
+def _resolved(p):
+    try:
+        return str(Path(p).resolve()).lower()
+    except OSError:
+        return str(p).lower()
 
 
 def window(days):

@@ -42,7 +42,7 @@ class LimitsTest(unittest.TestCase):
             self.assertEqual(r.returncode, 0, r.stderr)
         return r.stdout
 
-    def session(self, sid, start, n, model="claude-opus-5-5", out_tokens=1000, cwd=None, sub=False):
+    def session(self, sid, start, n, model="claude-opus-5-5", out_tokens=1000, cwd=None, sub=False, first=0):
         d = self.claude / "projects" / "p"
         f = (d / sid / "subagents" / "agent-1.jsonl") if sub else (d / f"{sid}.jsonl")
         f.parent.mkdir(parents=True, exist_ok=True)
@@ -52,7 +52,7 @@ class LimitsTest(unittest.TestCase):
                  "output_tokens": out_tokens}
             rec = {"type": "assistant", "timestamp": iso(start + dt.timedelta(minutes=i)),
                    "cwd": str(cwd or self.proj), "sessionId": sid,
-                   "message": {"id": f"{sid}-{'s' if sub else 'm'}{i}", "model": model, "usage": u}}
+                   "message": {"id": f"{sid}-{'s' if sub else 'm'}{first + i}", "model": model, "usage": u}}
             lines.append(json.dumps(rec))
             lines.append(json.dumps(rec))  # the same response often appears twice; count once
         with open(f, "a", encoding="utf-8") as fh:
@@ -90,6 +90,21 @@ class LimitsTest(unittest.TestCase):
         out = self.run_l("report")
         self.assertRegex(out, r"first\s+30K wt")
         self.assertRegex(out, r"second\s+20K wt")
+
+    def test_session_that_moves_into_a_project(self):
+        # Starts in the parent folder (its own journal, no entries), then cd's into the project,
+        # where its journal entry lands: the whole session is that task, in that project.
+        parent = self.proj.parent
+        (parent / ".journal" / "log").mkdir(parents=True)
+        (parent / ".git").mkdir()
+        s = self.now - dt.timedelta(hours=3)
+        self.session("a", s, 3, cwd=parent)
+        self.session("a", s + dt.timedelta(minutes=3), 3, first=3)
+        self.entry(s + dt.timedelta(minutes=8), ["release"])
+        out = self.run_l("report")
+        self.assertRegex(out, r"release\s+30K wt")
+        self.assertNotIn("(no journal)", out)
+        self.assertRegex(self.run_l("report", "--by", "project"), r"bot\s+30K wt")
 
     def test_subagents_and_models(self):
         s = self.now - dt.timedelta(hours=2)

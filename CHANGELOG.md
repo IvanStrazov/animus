@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.5.3 — 2026-12-19
+- limits: a session's spend is matched with journal entries from every folder it worked in, not only the one it started in. Before, a session started in a parent folder that moved into a project (`cd`) and recorded its entries there showed up as "(no journal) <parent>".
+
 ## 1.5.2 — 2026-12-19
 - brief, memory-optimization: a project is found from every folder a session worked in, not only the one it started in. Before, a project entered with `cd` mid-session (a session started in its parent folder) was missing from brief and from `memopt status`.
 
