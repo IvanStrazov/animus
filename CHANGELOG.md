@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.6.0 — 2026-12-22
+- New skill `progress` (`scripts/progress.py`): a colored, self-refreshing progress page for long jobs (`.progress/progress.html`, git-ignored), opened once in the Browser pane so progress costs no tokens while the job runs and is never redrawn in the chat. Bars count lines of a file, files matching a glob, the last `done/total` in a log, a download's size, or values the job sets itself; each shows percent, speed and ETA, turns orange when its source stops changing and red on `fail`. The watcher ends once every bar is done or failed. English by default, Russian with `--lang ru`.
+
 ## 1.5.3 — 2026-12-19
 - limits: a session's spend is matched with journal entries from every folder it worked in, not only the one it started in. Before, a session started in a parent folder that moved into a project (`cd`) and recorded its entries there showed up as "(no journal) <parent>".
 

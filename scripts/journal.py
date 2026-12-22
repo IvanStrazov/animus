@@ -64,7 +64,7 @@ LINK = "+".join(sorted((SELF, PEER)))
 LEGACY_NAMES = {"claude-journal": "animus-journal", "claude-portrait": "animus-portrait"}
 LEGACY_LINK = "claude-journal+claude-portrait"
 # Sibling scripts shipped in the same animus plugin (scripts/<name>.py).
-BUNDLE = ("portrait", "relay", "brief", "limits", "review", "toolbox", "memopt")
+BUNDLE = ("portrait", "relay", "brief", "limits", "review", "toolbox", "memopt", "progress")
 LINK_DEFAULTS = {"auto_sections": ["Projects", "Communication & preferences"],
                  "digest_sections": ["Communication & preferences", "Who"], "digest_lines": 15}
 

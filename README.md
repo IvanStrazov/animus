@@ -1,13 +1,13 @@
 # Animus
 
 [![tests](https://github.com/IvanStrazov/animus/actions/workflows/test.yml/badge.svg)](https://github.com/IvanStrazov/animus/actions/workflows/test.yml)
-[![version](https://img.shields.io/badge/version-1.5.3-blue)](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-1.6.0-blue)](CHANGELOG.md)
 [![license: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 ![dependencies: none](https://img.shields.io/badge/dependencies-none-brightgreen)
 ![python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue)
 [![Claude plugin directory: animus-lite](https://img.shields.io/badge/Claude%20plugin%20directory-animus--lite-d97757)](https://claude.ai/customize/plugins/id/b77e400a-f978-4aff-a8f0-7acdbd703213%40anthropic-plugin-directory)
 
-**Small, local, token-frugal skills that let Claude Code remember you and your work.** One plugin, nine skills, one update.
+**Small, local, token-frugal skills that let Claude Code remember you and your work.** One plugin, ten skills, one update.
 
 | Skill | What it does | Say |
 |---|---|---|
@@ -20,8 +20,9 @@
 | [review](#review) | Send work to another model for review, triage the answer | `/review`, "give this to another model to check" |
 | [toolbox](#toolbox) | A catalog of the tools installed on this machine, shown to every session | `/toolbox`, "what tools do we have" |
 | [memory-optimization](#memory-optimization) | Keeps Claude Code's auto-memory small: project notes go to journals, tool notes to toolbox cards | `/memory-optimization`, "optimize memory" |
+| [progress](#progress) | A colored, self-refreshing progress page for long jobs, at no token cost while it runs | `/progress`, "how much is left" |
 
-Every skill is one stdlib Python script plus plain Markdown: no database, no vector store, no background process, no network, no extra model calls. Everything stays on your machine. Russian trigger phrases work too («что по проектам», «запиши в журнал», «передай в новую сессию»…).
+Every skill is one stdlib Python script plus plain Markdown: no database, no vector store, no long-running background process (progress's watcher ends with the job), no network, no extra model calls. Everything stays on your machine. Russian trigger phrases work too («что по проектам», «запиши в журнал», «передай в новую сессию»…).
 
 **Animus Lite** ([`lite/`](lite/), [in the Claude plugin directory](https://claude.ai/customize/plugins/id/b77e400a-f978-4aff-a8f0-7acdbd703213%40anthropic-plugin-directory)): the same journal, relay, brief, review, portrait and coach as Markdown skills only, with no scripts, hooks or network, for places that accept nothing else. Budgets are then kept by Claude instead of code, and `limits` is not included. Same files, so you can switch either way; install one of the two.
 
@@ -153,6 +154,19 @@ Commands: `add NAME [--category --summary --run --path --project --body]`, `show
 - A `PostToolUse` hook on Write/Edit stays silent unless the file is in a memory folder (at most one reminder of each kind per session).
 
 Commands: `context`, `hook-tool`, `status`, `to-journal`, `to-tool` — `python scripts/memopt.py -h`. Limits: `MEMOPT_THRESHOLD`, `MEMOPT_MAX_LINES`, `MEMOPT_MAX_KB`; `MEMOPT_DIR` forces the memory folder.
+
+## progress
+
+**Progress of a long job on a page that refreshes itself, instead of bars redrawn in the chat.**
+
+A progress bar printed in the chat can't update, so Claude keeps checking and redrawing it, and every check costs tokens. progress writes a small page (`.progress/progress.html` in the project, git-ignored) that reloads itself every 3 seconds; Claude opens it once in the desktop app's Browser pane (or gives you the path) and stops looking.
+
+- **Counts what the job already leaves on disk**: lines of an output file, files matching a glob, the last `done/total` in a log, a download's size; or the job reports itself with `set`.
+- **Several bars on one compact page**: percent, count, elapsed time, speed, ETA. Blue while running, green when done, orange when nothing has changed for `--stale` minutes (looks stuck), red on `fail`.
+- **The watcher ends by itself** once every bar is done or failed (24 h at most). `status` gives one line per bar when you ask how it's going.
+- English by default; `--lang ru` (or `PROGRESS_LANG=ru`) for Russian.
+
+Commands: `add NAME [--total --lines|--glob|--log --regex|--size --total-bytes --label --title --stale --lang]`, `set`, `fail`, `watch`, `status`, `clear`.
 
 ## How the parts talk
 
