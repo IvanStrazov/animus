@@ -1,7 +1,7 @@
 # Animus
 
 [![tests](https://github.com/IvanStrazov/animus/actions/workflows/test.yml/badge.svg)](https://github.com/IvanStrazov/animus/actions/workflows/test.yml)
-[![version](https://img.shields.io/badge/version-1.6.0-blue)](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-1.6.1-blue)](CHANGELOG.md)
 [![license: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 ![dependencies: none](https://img.shields.io/badge/dependencies-none-brightgreen)
 ![python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue)
@@ -159,14 +159,16 @@ Commands: `context`, `hook-tool`, `status`, `to-journal`, `to-tool` — `python 
 
 **Progress of a long job on a page that refreshes itself, instead of bars redrawn in the chat.**
 
-A progress bar printed in the chat can't update, so Claude keeps checking and redrawing it, and every check costs tokens. progress writes a small page (`.progress/progress.html` in the project, git-ignored) that reloads itself every 3 seconds; Claude opens it once in the desktop app's Browser pane (or gives you the path) and stops looking.
+A progress bar printed in the chat can't update, so Claude keeps checking and redrawing it, and every check costs tokens. progress writes a small page (`.progress/progress.html` in the project, git-ignored) that reloads itself every 3 seconds; Claude opens it once in the desktop app's Browser pane (or gives you the address) and stops looking.
 
 - **Counts what the job already leaves on disk**: lines of an output file, files matching a glob, the last `done/total` in a log, a download's size; or the job reports itself with `set`.
 - **Several bars on one compact page**: percent, count, elapsed time, speed, ETA. Blue while running, green when done, orange when nothing has changed for `--stale` minutes (looks stuck), red on `fail`.
+- **Served locally while the job runs**: the watcher gives the page an `http://localhost` address, reachable only from your computer, because the Browser pane shows a `file://` page as a frozen snapshot. Each project gets its own port.
+- **A bar ends when its job ends**: started through `run NAME -- command`, a job is marked done or failed by its exit code, even if its last count was 87%. With several bars, the page sums up how many have finished; queued ones show as waiting, and the final statuses stay on the page.
 - **The watcher ends by itself** once every bar is done or failed (24 h at most). `status` gives one line per bar when you ask how it's going.
 - English by default; `--lang ru` (or `PROGRESS_LANG=ru`) for Russian.
 
-Commands: `add NAME [--total --lines|--glob|--log --regex|--size --total-bytes --label --title --stale --lang]`, `set`, `fail`, `watch`, `status`, `clear`.
+Commands: `add NAME [--total --lines|--glob|--log --regex|--size --total-bytes --label --title --stale --lang]`, `set`, `run`, `done`, `fail`, `watch`, `url`, `status`, `clear`.
 
 ## How the parts talk
 

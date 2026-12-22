@@ -10,7 +10,7 @@ Run it from the project root: it keeps its files in `./.progress/` (git-ignored 
 
 ## Rules
 - **Never draw a progress bar in the chat**: the chat can't refresh, the page can.
-- Open the page **once**, then leave it alone: no polling, no screenshots, no re-reading. It reloads itself every 3 s. Progress should cost no tokens.
+- Open the page **once**, check once that it is live (step 5), then leave it alone: no polling, no screenshots, no re-reading. It reloads itself every 3 s. Progress should cost no tokens.
 - Before the run, say the estimated time and cost.
 - Label each bar in the user's language, in plain words ("Labelling news", not `fetch_v2`); pass `--lang ru` on `add` when the user writes in Russian.
 
@@ -20,11 +20,16 @@ Run it from the project root: it keeps its files in `./.progress/` (git-ignored 
    - a log line like `123/4000`: `--log run.log --regex "(\d+)/(\d+)"` (groups: done, optional total);
    - a download's size: `--size file.zip --total-bytes N`;
    - nothing fits: the job itself calls `P set NAME DONE`.
-2. One bar per stage; several bars on one page are fine:
-   `P add news --total 5000 --lines data/out.jsonl --label "Labelling news" --title "invest-bot: labelling"`
-3. Start `P watch` **in the background** (`run_in_background`). It ends by itself once every bar is done or failed (24 h at most). Don't wait on it.
-4. Open the page once, the `file://` URL `add` printed: in the desktop app, `preview_start` / `navigate` in the Browser pane (the page must sit inside the project folder for the pane to show it); elsewhere, tell the user the path.
-5. When the user asks how it's going: `P status` (one line per bar) and answer in one sentence.
-6. Job crashed: `P fail NAME "what happened"` (the bar turns red). Finished: `P clear`.
 
-Colors: blue→violet running, green done, orange when the source hasn't changed for `--stale` minutes (default 10), red failed.
+   If you write the job, have it report (and flush) every 5–10 s: with rarer updates the bar looks frozen.
+2. One bar per stage or file. For a series, `add` **all** bars before starting, queued ones too: the page then shows which are waiting, running, finished or failed.
+   `P add news --total 5000 --lines data/out.jsonl --label "Labelling news" --title "invest-bot: labelling"`
+3. Start each job **through `run`** (in the background), so the bar ends when the job really ends, even if the count never reached its target (a time limit, skipped items, a rare last report): `P run news -- python label.py --all`. Exit code 0 → "done" at 100%, anything else → "failed". The command is run directly, not by a shell: for pipes or `&&` use `bash -c "…"`.
+   If the job can't go through `run` (already running, a remote job), call `P done NAME` or `P fail NAME "what happened"` the moment it ends, before anything else.
+4. Start `P watch` **in the background** (`run_in_background`). It ends by itself once every bar is done or failed (24 h at most). Don't wait on it. While it runs, it serves the page on `http://localhost:<port>/`.
+5. Open the page once: `P url` prints its address (it waits for the watcher to start). In the desktop app, `preview_start {url}` in the Browser pane; elsewhere, give the user the address. **Never open the file itself (`file://`) in the pane**: it shows a snapshot that never updates.
+   Then check once, in one `browser_batch`: read the time in the page's last line, wait 7 s, read it again. It must have changed; if not, tell the user and fix it.
+6. When the user asks how it's going: `P status` (one line per bar) and answer in one sentence.
+7. When everything has ended, **leave the page open with its final statuses**: don't close the tab and don't `clear`. The user looks there to see what finished. `P clear` only right before setting up the next, unrelated run.
+
+Colors: grey waiting, blue→violet running, green done, orange when the source hasn't changed for `--stale` minutes (default 10), red failed.

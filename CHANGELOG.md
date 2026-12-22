@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.1 — 2026-12-22
+- progress: the page no longer freezes in the desktop app's Browser pane. The pane shows a snapshot of a `file://` page, so its reloads never saw new numbers. Now `watch` serves the page on `http://localhost` (127.0.0.1 only, that one page only, a port per project) and the new `url` command prints the address; when the job ends, the server waits for an open tab to load the final page. The skill checks once after opening that the time on the page moves, and advises jobs to report every 5–10 s.
+- progress: a bar always reaches its end. New `run NAME -- command` starts the job and marks the bar done or failed by its exit code; `done NAME` does it by hand. Before, a job that stopped short of its target (a time limit, a rare last report) stayed at, say, 87% "running" after it had finished. Queued bars show "waiting", several bars get a "Finished: 2 of 5" line, elapsed time stops when a bar ends, and the skill leaves the finished page open instead of clearing it.
+- progress: parallel jobs updating their bars at the same moment no longer lose each other's updates.
+
 ## 1.6.0 — 2026-12-22
 - New skill `progress` (`scripts/progress.py`): a colored, self-refreshing progress page for long jobs (`.progress/progress.html`, git-ignored), opened once in the Browser pane so progress costs no tokens while the job runs and is never redrawn in the chat. Bars count lines of a file, files matching a glob, the last `done/total` in a log, a download's size, or values the job sets itself; each shows percent, speed and ETA, turns orange when its source stops changing and red on `fail`. The watcher ends once every bar is done or failed. English by default, Russian with `--lang ru`.
 
