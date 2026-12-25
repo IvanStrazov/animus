@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.2 — 2026-12-25
+- relay: picking up a handoff always starts with a short recap (where the work stopped, what comes next) and waits for your yes. A bare «го» now means "pick up the handoff", no longer "do its Next step at once".
+- relay: an unanswered choice survives the handoff. A handoff now carries a `Pending choice:` line with the question and all its options; after `/clear` or `take`, Claude shows them again and waits. Before, a bare «го» was read as approval of the Next step, so the new session went ahead with the option it had recommended itself.
+
 ## 1.6.1 — 2026-12-22
 - progress: the page no longer freezes in the desktop app's Browser pane. The pane shows a snapshot of a `file://` page, so its reloads never saw new numbers. Now `watch` serves the page on `http://localhost` (127.0.0.1 only, that one page only, a port per project) and the new `url` command prints the address; when the job ends, the server waits for an open tab to load the final page. The skill checks once after opening that the time on the page moves, and advises jobs to report every 5–10 s.
 - progress: a bar always reaches its end. New `run NAME -- command` starts the job and marks the bar done or failed by its exit code; `done NAME` does it by hand. Before, a job that stopped short of its target (a time limit, a rare last report) stayed at, say, 87% "running" after it had finished. Queued bars show "waiting", several bars get a "Finished: 2 of 5" line, elapsed time stops when a bar ends, and the skill leaves the finished page open instead of clearing it.

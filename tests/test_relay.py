@@ -273,6 +273,25 @@ class RelayTest(unittest.TestCase):
         self.assertTrue(any("fresh" in f.name for f in (d / "taken").glob("*.md")))
         self.assertNotIn("Continuing", self.run_r("context", stdin=clear).stdout)  # once only
 
+    def test_pending_choice_is_asked_again(self):
+        clear = json.dumps({"cwd": str(self.proj), "source": "clear"})
+        body = "Goal: g\nPending choice: how deep?\n- A: full (recommended)\n- B: short\nNext step: ask the pending choice"
+        self.run_r("save", "--title", "Choice", stdin=body)
+        out = self.run_r("context", stdin=clear).stdout
+        self.assertIn("has NOT answered", out)
+        self.assertNotIn("before that yes, start nothing", out)
+        self.assertIn("- B: short", out)
+        self.run_r("save", "--title", "Choice 2", stdin=body.replace("Pending choice: how deep?", "**Pending choice:**"))
+        out = self.run_r("context", stdin="{}").stdout
+        self.assertIn("before that yes, start nothing", out)
+        self.assertIn("a go-ahead does not pick one", out)
+        self.assertIn("has NOT answered", self.run_r("take").stdout)
+        for i, none in enumerate(("", "Pending choice: none\n", "Pending choice: нет.\n", "Pending choice: —\n")):
+            self.run_r("save", "--title", f"Plain {i}", stdin=f"Goal: g\n{none}Next step: x")
+            out = self.run_r("context", stdin=clear).stdout
+            self.assertIn("before that yes, start nothing", out)
+            self.assertNotIn("has NOT answered", out)
+
     def test_stop_window_from_settings(self):
         self.env["RELAY_STATE_FILE"] = str(self.tmp / "offers.json")
         user = self.tmp / "claude"

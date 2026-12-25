@@ -28,13 +28,15 @@ Done this session: files, commits, results
 Decisions: X because Y (only ones the next session must not reopen)
 User approvals: what the user allowed and its scope (e.g. "may restart the server", "no purchases")
 Open questions: what is undecided, who decides
-Next step: the exact first action, with file/command
+Pending choice: ONLY if your last question to the user is unanswered: the question, then every option in full with its pros and cons, as you showed them, and which one you recommended
+Next step: the exact first action, with file/command (with a pending choice: "ask the pending choice", then what follows each answer)
 Key files: path — why it matters
 Gotchas: traps already hit, things that look right but are not
 Do not redo: checks or searches already done, with their result
 EOF
 ```
    Facts only, ≤ 120 lines. No secrets — not even part of one (a token prefix, the first characters of a key, a masked password): name the file or env var they live in instead. Mark guesses as "hypothesis".
+   `/relay` typed instead of an answer does not answer your question: never turn your recommendation into the Next step or a decision. Without a pending choice, leave that line out.
    A saved handoff is never edited by hand: to correct it, `R save` a new one (the newest one is what `take` picks up). Never cat/edit/delete files under `.journal/relay/`.
 3. If animus-journal is installed and the session did real work, record it in the same turn without asking (a handoff means the work matters).
 4. Tell the user, in their language, the line the script printed for the new session, and that the next session in this project will see the handoff automatically.
@@ -46,8 +48,9 @@ When the user wants to end, close or delete the session, or asks whether it is s
 - `SAFE`: say so; mention the `·` notes (no journal entry, no handoff) only if the work continues.
 
 ## Picking up (new session)
-When the context starts with `[relay] Continuing after /clear` followed by a handoff: it is already taken. On the user's next message, say in one line what you are continuing and do its Next step — no confirmation round, no `take`.
-When the context shows `[relay] handoff waiting`, or the user asks to continue: run `R take` (it prints the newest handoff and marks it taken). Read it, then — before any other tool call, unless the user's message asks for something else first — confirm in 2–3 short lines what you understood and the next step, and continue only once the user agrees, unless the handoff says the user already approved that step. If the user's first message is only a go-ahead (e.g. «го», «давай», «продолжай», "go") and names no other task, that message is the agreement: take the newest handoff, say in one line what you are continuing, and do its Next step within the approvals it lists. If the Next step itself is a question for the user, ask it.
+When the context starts with `[relay] Continuing after /clear` followed by a handoff: it is already taken, don't run `take`. When the context shows `[relay] handoff waiting`, or the user asks to continue: run `R take` (it prints the newest handoff and marks it taken).
+Then, before any other tool call, **recap and wait**: in 2–4 short plain lines say where the work stopped and what you are about to do, ask whether to go ahead, and start only on the user's yes, within the approvals the handoff lists. «Го», «давай», "go" as the first message only means "pick up the handoff": it is not that yes, even if the step was approved earlier. If the user's message asks for something specific, do that first.
+**A choice left to the user stays theirs.** If the handoff has a `Pending choice:`, or its Next step waits for the user's decision, show the question and all its options again in full (with buttons where the host has them) and stop until they pick. The pick is also the yes to go on: don't ask twice.
 User approvals carried in a handoff apply only in the scope written there.
 
 `R show [file]` prints a handoff without taking it (use it when the user wants to see one); `R drop <file>` deletes a test or mistaken handoff. `save` refuses a body without a `Next step:` line. `R list` shows waiting and taken handoffs; `R take <file>` reopens a specific one. A taken handoff is not "waiting" any more (`check` will say so): to continue it in a later session, tell the user to ask for it and use `R list` + `R take <file>`, or save a fresh handoff at the end of this session.

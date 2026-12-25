@@ -137,6 +137,24 @@ def age(f):
     return f"{mins} min ago" if mins < 90 else (f"{mins // 60} h ago" if mins < 48 * 60 else f"{mins // 1440} d ago")
 
 
+PENDING_RE = re.compile(r"(?im)^[\s#*>-]*pending choice\**[ \t]*:\**[ \t]*(.*)$")
+
+
+def pending_choice(text):
+    """True if the handoff carries a question the user was asked and has not answered yet."""
+    return any(not re.fullmatch(r"(none|no|n/a|нет|[-—–])?[\s.]*", m.strip(), re.I) or not m.strip()
+               for m in PENDING_RE.findall(text))
+
+
+RECAP = ("in 2-4 short plain lines say where the work stopped and what you are about to do (its Next step), ask whether to "
+         "go ahead, then stop and wait for the yes. A go-ahead («го», \"go\") only means \"pick up the handoff\": "
+         "before that yes, start nothing")
+ASK_FIRST = ("This handoff has a Pending choice: the user was asked and has NOT answered. A go-ahead («го», \"go\") is not "
+             "an answer, and neither is your recommendation. Say in 1-2 lines where the work stopped, show the question "
+             "and every option again in full, then stop and wait for the pick (it is also the yes to go on); "
+             "start none of them before that.")
+
+
 def register():
     try:
         e = json.loads(ECO_FILE.read_text(encoding="utf-8"))
@@ -239,9 +257,9 @@ def cmd_context(_):
         return  # never break session start
     if resumed:
         print("[relay] Continuing after /clear. Just before clearing, this session saved the handoff below "
-              "and the user chose to continue from it here. On the user's next message (even just «го»), "
-              "say in one line what you are continuing, then do its Next step without asking for confirmation, "
-              "within the approvals it lists. It is already taken: don't run `take`.")
+              "and the user chose to continue from it here. If the user's next message is only a go-ahead (e.g. «го»): "
+              + (ASK_FIRST if pending_choice(resumed) else RECAP + ".")
+              + " If it asks for something specific, do that. The handoff is already taken: don't run `take`.")
         print(resumed)
     elif source == "clear":
         print(f"[relay] This session was cleared, but no handoff was saved in the last {CLEAR_WINDOW_MIN:g} min "
@@ -259,8 +277,8 @@ def cmd_context(_):
     if files:
         print(f"[relay] If the user's first message is only a go-ahead to continue (e.g. «го», «давай», «продолжай», "
               f"\"go\", \"continue\") and names no other task, that is the go-ahead for the newest handoff "
-              f"(\"{title_of(files[-1])}\"): run `{take_cmd(files[-1], d, cmd)}`, say in one line what you are continuing, then do its "
-              f"Next step within the approvals it lists, without another confirmation round.")
+              f"(\"{title_of(files[-1])}\"): run `{take_cmd(files[-1], d, cmd)}`, then {RECAP}. "
+              f"If it leaves a choice to the user, show all the options again: a go-ahead does not pick one.")
 
 
 def take_cmd(f, d, cmd):
@@ -347,7 +365,10 @@ def cmd_take(a):
         f = files[-1]
     if not f.is_file():
         sys.exit(f"[relay] not found: {a.file}")
-    print(f.read_text(encoding="utf-8", errors="replace"))
+    text = f.read_text(encoding="utf-8", errors="replace")
+    print(text)
+    if pending_choice(text):
+        print(f"[relay] {ASK_FIRST}")
     if f.parent.name == "relay":  # a waiting one, here or in a project next to this one
         ensure(f.parent)
         f.replace(f.parent / "taken" / f.name)

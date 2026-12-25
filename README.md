@@ -1,7 +1,7 @@
 # Animus
 
 [![tests](https://github.com/IvanStrazov/animus/actions/workflows/test.yml/badge.svg)](https://github.com/IvanStrazov/animus/actions/workflows/test.yml)
-[![version](https://img.shields.io/badge/version-1.6.1-blue)](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-1.6.2-blue)](CHANGELOG.md)
 [![license: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 ![dependencies: none](https://img.shields.io/badge/dependencies-none-brightgreen)
 ![python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue)
@@ -115,7 +115,7 @@ Commands: `scan [--days 7]`, `tips`, `mute TYPE`, `unmute TYPE`, `status` (types
 
 - **Old session**: Claude writes a short handoff (≤ 120 lines): goal, where we are, decisions, **the approvals you gave and their scope**, open questions, the exact next step, key files, gotchas, what not to redo.
 - **Saved from another folder?** A session started in a folder of repos often saves its handoff from inside one repo. Start-up and `/clear` also look in the projects next to the session's folder (parent folders and up to two levels below; recent ones only), and after `/clear` with nothing to load Claude says so instead of starting blank.
-- **Just type `/relay`** to save and start clean in the same session: Claude writes the handoff, clears the session itself where the host allows it (Claude desktop app; in the terminal you type `/clear`), and after any short message («го») carries on from it. Say "new session" or "tomorrow" to get a line for another session instead.
+- **Just type `/relay`** to save and start clean in the same session: Claude writes the handoff, clears the session itself where the host allows it (Claude desktop app; in the terminal you type `/clear`), and after any short message («го») recaps where you stopped and what comes next, then waits for your yes. If you had not answered Claude's last question yet, it shows the options again instead of picking for you. Say "new session" or "tomorrow" to get a line for another session instead.
 - **New session** sees `[relay] handoff waiting: "…"`, takes it, tells you in 2–3 lines what it understood, and continues once you agree.
 - **Context filling up?** Past 50% (and again 80%) Claude asks once, with buttons, whether to save and continue fresh. On yes it saves and clears the session itself where the host allows it (Claude desktop app; in the terminal you type `/clear`); the handoff then loads by itself. `RELAY_OFFER_AT` (default `50,80`, `0` = off). The window is `RELAY_CONTEXT_WINDOW` if set, else the window the Claude desktop app reported (Claude checks it once with the app's context tool and stores it; reused until `autoCompactWindow` changes), else Claude Code's `autoCompactWindow` setting (user, then project settings), else 200k (1M once a session goes past 200k).
 - **Safe to close?** "We're done" runs `relay.py check`: uncommitted, untracked, unpushed or stashed work in every repo below, and files in a temporary session folder that would vanish with it.

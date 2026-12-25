@@ -22,7 +22,8 @@ Done this session: what changed, commits, results
 Decisions: X because Y (only ones the next session must not reopen)
 User approvals: what the user allowed and its scope
 Open questions: what is undecided, who decides
-Next step: the exact first action
+Pending choice: only if your last question to the user is unanswered: the question, every option in full with pros and cons, which one you recommended
+Next step: the exact first action (with a pending choice: ask it)
 Key places: path — why it matters
 Gotchas: traps already hit
 Do not redo: checks already done, with their result
@@ -33,7 +34,7 @@ Do not redo: checks already done, with their result
 4. Tell the user, in their language: in the new session, open this project and say «продолжи с передачи» / "continue from the handoff". If they can clear this session instead, they can clear it and say «го» right here.
 
 ## Taking it (new session)
-When the user asks to continue from a handoff, or their first message is only a go-ahead («го», «продолжай», "continue") and `relay/` holds one: read the newest note there, move it to `relay/taken`, say in one or two lines what you are continuing, then do its Next step within the approvals it lists. If several are waiting, list their titles and ask which one. If none is waiting, say so and don't guess the task.
+When the user asks to continue from a handoff, or their first message is only a go-ahead («го», «продолжай», "continue") and `relay/` holds one: read the newest note there, move it to `relay/taken`, say in 2–4 short lines where the work stopped and what you are about to do (its Next step), and wait for the user's yes: the go-ahead only means "pick up the handoff". Then work within the approvals it lists. If it has a pending choice, or that step waits for the user's decision, show all the options again in full and wait for the pick: a go-ahead is not an answer, so never take the recommended one yourself. If several are waiting, list their titles and ask which one. If none is waiting, say so and don't guess the task.
 
 ## Before ending a session
 When the user wants to end or delete the session, first look at the working folder and the git repositories below it for uncommitted, untracked or unpushed work and for stashes. Report what would be lost, and offer a handoff if the work continues.
